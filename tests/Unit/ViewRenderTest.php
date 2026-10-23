@@ -123,6 +123,42 @@ class ViewRenderTest extends TestCase
         $this->assertStringContainsString('No scan yet', $this->renderUtility(null));
     }
 
+    public function test_a_php_security_update_shows_on_the_row_and_lists_its_advisories(): void
+    {
+        $this->actingAsStatamicUser(true);
+
+        $audit = $this->audit();
+        $audit['php'] = [
+            'version' => '8.5.11', 'latest' => '8.5.12', 'is_latest' => false, 'releases_behind' => 1, 'status' => 'active', 'label' => 'Active Support',
+            'security_checked' => true, 'security_update_available' => true, 'security_backport_possible' => false,
+            'security_severity' => 'CRITICAL', 'security_fixed_in' => '8.5.12',
+            'security_advisories' => [
+                ['id' => 'GHSA-w8hw-w9fx-j79w', 'cve' => null, 'severity' => 'CRITICAL', 'summary' => 'RCE via <OOM> corruption', 'url' => 'https://github.com/php/php-src/security/advisories/GHSA-w8hw-w9fx-j79w', 'fixed_in' => '8.5.12'],
+                ['id' => 'GHSA-7875-c8px-7q5f', 'cve' => null, 'severity' => 'MEDIUM', 'summary' => 'Out-of-bounds read', 'url' => null, 'fixed_in' => '8.5.11'],
+            ],
+            'advisories' => [],
+        ];
+
+        $html = $this->renderUtility($audit);
+
+        $this->assertStringContainsString('Security: 8.5.11 → 8.5.12', $html);
+        $this->assertStringContainsString('PHP security advisories', $html);
+        $this->assertStringContainsString('Fixed in PHP 8.5.12', $html);
+        $this->assertStringContainsString('href="https://github.com/php/php-src/security/advisories/GHSA-w8hw-w9fx-j79w" target="_blank" rel="noopener"', $html);
+        $this->assertStringContainsString('RCE via &lt;OOM&gt; corruption', $html);
+        $this->assertStringContainsString('>Critical</span>', $html);
+        $this->assertStringNotContainsString('backported', $html);
+
+        $widget = (string) view('statamic-sentinel::widgets.sentinel', ['audit' => $audit]);
+        $this->assertMatchesRegularExpression('#>PHP</span>\s*<span[^>]*color:\#dc2626;#', $widget);
+
+        $audit['php']['security_update_available']  = false;
+        $audit['php']['security_backport_possible'] = true;
+        $distro = $this->renderUtility($audit);
+        $this->assertStringContainsString('Your host may have backported these fixes; check with them.', $distro);
+        $this->assertStringNotContainsString('Security: 8.5.11', $distro);
+    }
+
     public function test_widget_renders(): void
     {
         $html = (string) view('statamic-sentinel::widgets.sentinel', ['audit' => $this->audit()]);

@@ -82,6 +82,31 @@ class FailedScanTest extends TestCase
         $this->assertSame([], $history->all());
     }
 
+    public function test_a_failed_php_advisory_check_keeps_the_previous_flag(): void
+    {
+        $history = new HistoryService;
+
+        $history->recordIfChanged($this->audit(['php' => ['security_checked' => true, 'security_update_available' => true, 'security_severity' => 'CRITICAL']]));
+        $history->recordIfChanged($this->audit(['php' => ['security_checked' => false]]));
+
+        $this->assertCount(1, $history->all());
+
+        // Alongside a real change, the failed check carries the flag forward.
+        $history->recordIfChanged($this->audit(['statamic' => '6.1.0', 'php' => ['security_checked' => false]]));
+
+        $this->assertCount(2, $history->all());
+        $this->assertSame('CRITICAL', $history->all()[0]['php_security']);
+    }
+
+    public function test_a_failed_first_php_advisory_check_records_no_flag(): void
+    {
+        $history = new HistoryService;
+
+        $history->recordIfChanged($this->audit(['php' => ['security_checked' => false]]));
+
+        $this->assertArrayNotHasKey('php_security', $history->all()[0]);
+    }
+
     protected function queryOsv(int $packages): array
     {
         $queries = array_fill(0, $packages, [
@@ -103,7 +128,7 @@ class FailedScanTest extends TestCase
         return [
             'statamic' => ['current' => $o['statamic'] ?? '6.0.0'],
             'laravel'  => ['version' => '13.0.0'],
-            'php'      => ['version' => '8.4.0'],
+            'php'      => ['version' => '8.4.0'] + ($o['php'] ?? []),
             'composer' => [
                 'status'      => $o['composer_status'] ?? 'vulnerable',
                 'total_vulns' => $vulns,

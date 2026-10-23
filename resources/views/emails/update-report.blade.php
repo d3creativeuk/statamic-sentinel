@@ -37,7 +37,7 @@
     $vulns    = $report['vulns'];
     $license  = $report['license'] ?? ['from' => null, 'to' => null, 'changed' => false];
 
-    $platformChanged     = array_filter($platform, fn($p) => $p['changed']);
+    $platformChanged     = array_filter($platform, fn($p) => $p['changed'] || ! empty($p['security_fixed']));
     $platformChangeCount = count($platformChanged);
 
     $composerChanges = count($composer['updated']) + count($composer['added']) + count($composer['removed']);
@@ -112,11 +112,13 @@
         $changed = $p['changed'] ?? false;
         $from    = $p['from'] ?? null;
         $to      = $p['to'] ?? null;
+        // PHP's security advisory flag cleared, which says more than "Updated".
+        $fixed   = ! empty($p['security_fixed']);
 
         return [
             'label'   => $label,
-            'badge'   => $changed ? 'Updated' : 'No change',
-            'colour'  => $changed ? '#047857' : '#64748b',
+            'badge'   => $fixed ? 'Security fix applied' : ($changed ? 'Updated' : 'No change'),
+            'colour'  => $changed || $fixed ? '#047857' : '#64748b',
             'detail'  => $changed
                 ? ($from . ' → ' . $to)
                 : ($to ?? $from ?? '-'),

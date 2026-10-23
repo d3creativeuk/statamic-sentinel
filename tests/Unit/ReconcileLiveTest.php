@@ -117,6 +117,85 @@ class ReconcileLiveTest extends TestCase
         $this->assertFalse($result['is_latest']);
     }
 
+    /**
+     * A PHP block as a scan on 8.5.11 stores it, with PHP2Shell's fixes.
+     */
+    protected function phpWithAdvisories(array $extra = []): array
+    {
+        Carbon::setTestNow('2026-10-23');
+
+        $advisories = [
+            ['id' => 'GHSA-w8hw-w9fx-j79w', 'cve' => null, 'severity' => 'CRITICAL', 'summary' => 'RCE via OOM corruption', 'url' => null, 'published' => null, 'fixed' => ['8.4' => '8.4.27', '8.5' => '8.5.12']],
+            ['id' => 'GHSA-7875-c8px-7q5f', 'cve' => null, 'severity' => 'MEDIUM', 'summary' => 'Out-of-bounds read', 'url' => null, 'published' => null, 'fixed' => ['8.4' => '8.4.26', '8.5' => '8.5.11']],
+        ];
+
+        return array_merge([
+            'version' => '8.5.11', 'latest' => '8.5.12', 'status' => 'active', 'label' => 'Active Support',
+            'branches' => [
+                ['cycle' => '8.5', 'latest' => '8.5.12', 'support' => '2027-12-31', 'eol' => '2029-12-31', 'releaseDate' => '2025-11-20'],
+                ['cycle' => '8.4', 'latest' => '8.4.27', 'support' => '2026-12-31', 'eol' => '2028-12-31', 'releaseDate' => '2024-11-21'],
+            ],
+            'security_checked'          => true,
+            'advisories'                => $advisories,
+            'security_update_available' => true,
+            'security_severity'         => 'CRITICAL',
+            'security_fixed_in'         => '8.5.12',
+        ], $extra);
+    }
+
+    public function test_php_security_flag_clears_once_live_reaches_the_fix(): void
+    {
+        $result = $this->invokeProtected('reconcilePhpAgainstLive', $this->phpWithAdvisories(), '8.5.12');
+
+        $this->assertSame('8.5.12', $result['version']);
+        $this->assertFalse($result['security_update_available']);
+        $this->assertNull($result['security_severity']);
+        $this->assertSame([], $result['security_advisories']);
+        $this->assertCount(2, $result['advisories']);
+    }
+
+    public function test_php_security_flag_stays_while_live_is_still_below(): void
+    {
+        $result = $this->invokeProtected('reconcilePhpAgainstLive', $this->phpWithAdvisories(), '8.5.10');
+
+        $this->assertTrue($result['security_update_available']);
+        $this->assertSame('CRITICAL', $result['security_severity']);
+        $this->assertSame('8.5.12', $result['security_fixed_in']);
+        $this->assertSame(['GHSA-w8hw-w9fx-j79w', 'GHSA-7875-c8px-7q5f'], array_column($result['security_advisories'], 'id'));
+    }
+
+    public function test_a_php_branch_change_is_judged_on_the_new_branch(): void
+    {
+        $result = $this->invokeProtected('reconcilePhpAgainstLive', $this->phpWithAdvisories(), '8.4.26');
+
+        $this->assertSame('8.4.27', $result['security_fixed_in']);
+        $this->assertSame(['GHSA-w8hw-w9fx-j79w'], array_column($result['security_advisories'], 'id'));
+    }
+
+    public function test_the_version_only_fallback_keeps_the_php_security_check(): void
+    {
+        $result = $this->invokeProtected('reconcilePhpAgainstLive', $this->phpWithAdvisories(['branches' => []]), '8.5.12');
+
+        $this->assertSame('8.5.12', $result['version']);
+        $this->assertTrue($result['security_checked']);
+        $this->assertFalse($result['security_update_available']);
+    }
+
+    public function test_a_php_block_cached_before_the_security_check_is_unchanged(): void
+    {
+        $cached = ['version' => '8.5.11', 'latest' => '8.5.12', 'is_latest' => false, 'status' => 'active', 'label' => 'Active Support'];
+
+        $this->assertSame($cached, $this->invokeProtected('reconcilePhpAgainstLive', $cached, '8.5.11'));
+    }
+
+    public function test_an_unchecked_php_block_stays_unchecked(): void
+    {
+        $result = $this->invokeProtected('reconcilePhpAgainstLive', ['version' => '8.5.11', 'security_checked' => false], '8.5.11');
+
+        $this->assertFalse($result['security_checked']);
+        $this->assertArrayNotHasKey('security_update_available', $result);
+    }
+
     public function test_outdated_package_flag_clears_once_live_reaches_the_fix(): void
     {
         $ecosystem = ['outdated' => ['packages' => [

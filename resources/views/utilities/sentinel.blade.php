@@ -244,7 +244,7 @@
         @foreach ([
             ['label' => 'Statamic', 'version' => $statamic['current'], 'latest' => $statamic['latest'] ?? null, 'status' => $statamic['status'], 'security' => $statamic['security_update_available'] ?? false, 'behind' => $statamic['releases_behind'] ?? null],
             ['label' => 'Laravel',  'version' => $laravel['version'],  'latest' => $laravel['latest']  ?? null, 'status' => $laravel['status'],  'security' => $laravel['security_update_available']  ?? false, 'behind' => $laravel['releases_behind'] ?? null],
-            ['label' => 'PHP',      'version' => $php['version'],      'latest' => $php['latest']      ?? null, 'status' => $php['status'],      'security' => false, 'behind' => $php['releases_behind'] ?? null],
+            ['label' => 'PHP',      'version' => $php['version'],      'latest' => $php['latest']      ?? null, 'status' => $php['status'],      'security' => $php['security_update_available']      ?? false, 'behind' => $php['releases_behind'] ?? null],
         ] as $card)
             @php
                 $outdated = ! empty($card['latest']) && version_compare($card['version'], $card['latest'], '<');
@@ -296,6 +296,42 @@
             </div>
         @endif
     </div>
+
+    {{-- PHP security advisories: the php-src advisories fixed in a later
+         release on the installed branch, worst first. A distro build may
+         have the fixes backported, so it gets an amber note instead. --}}
+    @if(! empty($php['security_advisories']) && is_array($php['security_advisories']))
+        @php
+            $phpBackport   = ! empty($php['security_backport_possible']) && empty($php['security_update_available']);
+            $phpAccent     = $phpBackport ? '#b45309' : '#dc2626';
+            $phpAdvColour  = fn($sev) => in_array(strtoupper((string) $sev), ['CRITICAL', 'HIGH']) ? '#dc2626' : '#475569';
+        @endphp
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; margin-bottom:12px;">
+            <div style="display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
+                <span style="font-size:13px; font-weight:600; color:#0f172a;">PHP security advisories</span>
+                @if(! empty($php['security_fixed_in']))
+                    <span style="font-size:11px; font-weight:500; color:{{ $phpAccent }}; font-variant-numeric:tabular-nums;">Fixed in PHP {{ $php['security_fixed_in'] }}</span>
+                @endif
+            </div>
+            @if($phpBackport)
+                <div style="padding:8px 14px; font-size:12px; color:#b45309; border-bottom:1px solid #e2e8f0;">Your host may have backported these fixes; check with them. Ubuntu's and Debian's PHP packages patch security issues without changing the version number.</div>
+            @endif
+            @foreach($php['security_advisories'] as $adv)
+                <div style="display:flex; align-items:baseline; gap:4px 10px; flex-wrap:wrap; padding:6px 14px; {{ ! $loop->last ? 'border-bottom:1px solid #e2e8f0;' : '' }}">
+                    <span style="display:inline-flex; align-items:center; font-size:11px; font-weight:500; padding:1px 7px; border-radius:4px; color:{{ $phpAdvColour($adv['severity'] ?? null) }}; background:#fff; border:1px solid {{ $phpAdvColour($adv['severity'] ?? null) }}; flex-shrink:0;">{{ ucfirst(strtolower((string) ($adv['severity'] ?? 'Unknown'))) }}</span>
+                    @if(! empty($adv['url']))
+                        <a href="{{ $adv['url'] }}" target="_blank" rel="noopener" class="d3-sentinel-cve" style="font-size:11px; font-weight:500; color:{{ $phpAdvColour($adv['severity'] ?? null) }}; text-transform:uppercase; font-variant-numeric:tabular-nums; flex-shrink:0;">{{ $adv['id'] ?? 'Advisory' }}</a>
+                    @else
+                        <span style="font-size:11px; font-weight:500; color:#64748b; text-transform:uppercase; font-variant-numeric:tabular-nums; flex-shrink:0;">{{ $adv['id'] ?? 'Advisory' }}</span>
+                    @endif
+                    <span style="font-size:12px; color:#334155; flex:1 1 200px; min-width:0;">{{ $adv['summary'] ?? '' }}</span>
+                    @if(! empty($adv['fixed_in']))
+                        <span style="font-size:11px; font-weight:500; color:#64748b; white-space:nowrap; font-variant-numeric:tabular-nums;">fixed in {{ $adv['fixed_in'] }}</span>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
 
     {{-- Package audit sections --}}
     @foreach ([

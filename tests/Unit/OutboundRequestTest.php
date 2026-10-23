@@ -108,6 +108,7 @@ class OutboundRequestTest extends TestCase
         Http::fake([
             'repo.packagist.org/*' => fn ($request) => new RejectedPromise(new ConnectException('refused', $request->toPsrRequest())),
             'endoflife.date/*'     => Http::response([]),
+            'api.github.com/*'     => Http::response([]),
         ]);
 
         $service = Mockery::mock(AuditService::class)->makePartial()->shouldAllowMockingProtectedMethods();

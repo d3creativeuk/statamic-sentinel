@@ -16,7 +16,7 @@ class UpdateReportBuilder
      *     'has_changes'      => bool,
      *     'from_recorded_at' => string|null,
      *     'to_recorded_at'   => string|null,
-     *     'platform'         => ['statamic' => ['from','to','changed'], 'laravel' => ..., 'php' => ...],
+     *     'platform'         => ['statamic' => ['from','to','changed'], 'laravel' => ..., 'php' => [..., 'security_fixed']],
      *     'composer'         => ['updated' => [...], 'added' => [...], 'removed' => [...]],
      *     'npm'              => same shape as composer,
      *     'vulns'            => [
@@ -32,7 +32,12 @@ class UpdateReportBuilder
         $platform = [
             'statamic' => self::diffPlatform($previous['statamic'] ?? null, $latest['statamic'] ?? null),
             'laravel'  => self::diffPlatform($previous['laravel']  ?? null, $latest['laravel']  ?? null),
-            'php'      => self::diffPlatform($previous['php']      ?? null, $latest['php']      ?? null),
+            'php'      => self::diffPlatform($previous['php']      ?? null, $latest['php']      ?? null) + [
+                // A php-src advisory flag that cleared, usually with the PHP
+                // update. Only snapshots that both ran the check compare.
+                'security_fixed' => ($previous['php_security'] ?? null) !== null
+                    && array_key_exists('php_security', $latest) && $latest['php_security'] === null,
+            ],
         ];
 
         // Statamic licence status (ok/renewal/invalid/...) between the two
@@ -74,6 +79,7 @@ class UpdateReportBuilder
         $hasChanges = $platform['statamic']['changed']
             || $platform['laravel']['changed']
             || $platform['php']['changed']
+            || $platform['php']['security_fixed']
             || $license['changed']
             || ! empty($composer['updated']) || ! empty($composer['added']) || ! empty($composer['removed'])
             || ! empty($npm['updated'])      || ! empty($npm['added'])      || ! empty($npm['removed'])

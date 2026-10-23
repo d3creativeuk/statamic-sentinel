@@ -15,7 +15,7 @@ Instead:
 
 Results are cached using the host's default cache store (`CACHE_STORE`) and mirrored to `storage/app/statamic-sentinel/audit.json`. They persist until the next scan overwrites them, and the disk mirror means a `cache:clear` (common after `composer update`) won't wipe your last scan - on the next read, the cache is rehydrated from disk.
 
-> **After updating dependencies:** on every CP load Sentinel compares the cached scan with the live `composer.lock`, `package-lock.json`, Statamic, Laravel and PHP versions. Installed versions, the updates list, "N behind" counts, support status and security flags follow a `composer update` or `npm install` straight away. What can't change without a scan is anything that needs the network: newly published releases and advisories, and vulnerabilities in packages that weren't installed before. Hit **Refresh** (or run `php artisan sentinel:scan`) for those.
+> **After updating dependencies:** on every CP load Sentinel compares the cached scan with the live `composer.lock`, `package-lock.json`, Statamic, Laravel and PHP versions. Installed versions, the updates list, "N behind" counts, support status and security flags follow a `composer update` or `npm install` straight away, and the PHP security flag clears as soon as PHP is updated past the fix. What can't change without a scan is anything that needs the network: newly published releases and advisories, and vulnerabilities in packages that weren't installed before. Hit **Refresh** (or run `php artisan sentinel:scan`) for those.
 
 ## What gets scanned vs. what gets shown
 
@@ -88,7 +88,7 @@ Sentinel writes runtime state to the host app's `storage/app/` directory under `
 - `package-notes.json` - notes on packages, shown in the update report
 - `last-active.json` - each CP user's last-active time for the Users tab (timestamps only, kept 30 days)
 
-Two things live in the host's cache store rather than on disk: the audit itself (`d3creative_sentinel_audit`, mirrored to `audit.json` above) and a summary of each OSV advisory (`d3creative_sentinel_osv_summaries`), which lets repeat scans skip re-downloading advisories that haven't changed. Losing either to `cache:clear` only costs a slower next scan.
+Three things live in the host's cache store rather than on disk: the audit itself (`d3creative_sentinel_audit`, mirrored to `audit.json` above), a summary of each OSV advisory (`d3creative_sentinel_osv_summaries`), which lets repeat scans skip re-downloading advisories that haven't changed, and PHP's security advisories with their GitHub ETag (`d3creative_sentinel_php_advisories`), so a repeat scan's request is answered "not modified". Losing any of them to `cache:clear` only costs a slower next scan.
 
 All of it is per-environment runtime state - regenerable from `composer.lock`, `package-lock.json`, and the live OSV/Packagist/npm APIs. Laravel's default `.gitignore` already covers `storage/app/`, so these files aren't (and shouldn't be) tracked in git. Back them up with the rest of `storage/` if you want to preserve the sent archive across environment moves.
 
@@ -101,6 +101,7 @@ Sentinel's scheduled tasks, routes and middleware go when the package does. To r
    ```bash
    php artisan cache:forget d3creative_sentinel_audit
    php artisan cache:forget d3creative_sentinel_osv_summaries
+   php artisan cache:forget d3creative_sentinel_php_advisories
    ```
 
 2. Remove the package: `composer remove d3creative/statamic-sentinel`.

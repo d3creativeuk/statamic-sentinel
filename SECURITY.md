@@ -37,7 +37,7 @@ Sentinel's permission model: reporting, history, scheduling, previews and Conten
 Out of scope:
 
 - Vulnerabilities in Statamic, Laravel, PHP, or third-party packages themselves. Report those upstream.
-- Vulnerabilities in the external services Sentinel queries (Packagist, npm registry, endoflife.date, OSV, statamic.com) - report those to the relevant project.
+- Vulnerabilities in the external services Sentinel queries (Packagist, npm registry, endoflife.date, OSV, api.github.com, statamic.com) - report those to the relevant project.
 - Issues that require an attacker to already have super admin access in the host Statamic CP (Sentinel's send/schedule actions are intentionally gated to super admins).
 - Findings produced by automated scanners with no demonstrated exploit path.
 

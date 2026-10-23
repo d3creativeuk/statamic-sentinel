@@ -80,6 +80,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | PHP security check
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, Sentinel reads PHP's published security advisories from
+    | GitHub (php-src) and flags the site's PHP when a newer release on its
+    | branch fixes one, with the advisory's severity. Without it, PHP is only
+    | compared with the newest release, so a security fix reads as a routine
+    | update.
+    |
+    | Each scan makes one request to api.github.com, usually answered "not
+    | modified". It reads public data and sends nothing about the site.
+    | Disable for air-gapped installs or test environments.
+    |
+    */
+
+    'php_security_check' => env('SENTINEL_PHP_SECURITY_CHECK', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Private packages
     |--------------------------------------------------------------------------
     |

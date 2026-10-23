@@ -190,6 +190,58 @@ class EmailAndControllerAccessTest extends TestCase
     }
 
     /**
+     * PHP2Shell: a site one patch behind read "Patch, update available".
+     * PHP's security fix is now named in the opening like Statamic's and
+     * Laravel's, critical and high with their severity.
+     */
+    public function test_a_php_security_update_is_named_with_its_severity(): void
+    {
+        $audit = $this->audit();
+        $audit['statamic'] = ['current' => '6.1.0', 'latest' => '6.1.0', 'is_latest' => true, 'status' => 'ok'];
+        $audit['license']  = ['supported' => true, 'status' => 'ok'];
+        foreach (['composer', 'npm'] as $eco) {
+            $audit[$eco] = ['status' => 'ok', 'total_vulns' => 0, 'counts' => [], 'severities' => [], 'by_package' => [], 'outdated' => ['total' => 0, 'packages' => []]];
+        }
+        $audit['php'] = [
+            'version' => '8.4.26', 'latest' => '8.5.12', 'is_latest' => false, 'status' => 'active', 'label' => 'Active Support',
+            'security_checked' => true, 'security_update_available' => true, 'security_backport_possible' => false,
+            'security_severity' => 'CRITICAL', 'security_fixed_in' => '8.4.27',
+            'security_advisories' => [['id' => 'GHSA-w8hw-w9fx-j79w', 'cve' => null, 'severity' => 'CRITICAL', 'summary' => 'RCE', 'url' => null, 'fixed_in' => '8.4.27']],
+            'advisories' => [],
+        ];
+
+        $html = (new SentinelReport($audit))->render();
+        $this->assertStringContainsString('Your Statamic website needs attention.</strong> A critical security update is available for PHP.', $html);
+
+        // The row points at the fix on the installed branch, not the newest branch.
+        $phpRow = substr($html, strpos($html, '>PHP<'), 1500);
+        $this->assertStringContainsString('8.4.26 → 8.4.27, critical', $phpRow);
+        $this->assertMatchesRegularExpression('#>Security update</span>\s*</div>#', $phpRow);
+
+        $both = $audit;
+        $both['laravel']['security_update_available'] = true;
+        $this->assertStringContainsString('Security updates are available for Laravel and PHP. The PHP update is rated critical.', (new SentinelReport($both))->render());
+
+        // Medium and low keep the plain sentence; the row still says which.
+        $medium = $audit;
+        $medium['php']['security_severity'] = 'MEDIUM';
+        $mediumHtml = (new SentinelReport($medium))->render();
+        $this->assertStringContainsString('</strong> A security update is available for PHP.</div>', $mediumHtml);
+        $this->assertStringContainsString('8.4.26 → 8.4.27, medium', $mediumHtml);
+
+        // A distro build may already have the fix, so no red flag or opening line.
+        $distro = $audit;
+        $distro['php']['security_update_available']  = false;
+        $distro['php']['security_backport_possible'] = true;
+        $distroHtml = (new SentinelReport($distro))->render();
+        $this->assertStringNotContainsString('available for PHP', $distroHtml);
+        $this->assertStringNotContainsString('needs attention', $distroHtml);
+        $distroRow = substr($distroHtml, strpos($distroHtml, '>PHP<'), 1500);
+        $this->assertStringContainsString('>Check with host</span>', $distroRow);
+        $this->assertStringContainsString('your host may have backported this fix; check with them', $distroRow);
+    }
+
+    /**
      * Cached audits and freeze records written by older versions lack newer
      * keys; the emails must still render.
      */

@@ -4,6 +4,7 @@ namespace D3Creative\Sentinel\Services;
 
 use D3Creative\Sentinel\Support\AtomicFile;
 use D3Creative\Sentinel\Support\CvssScore;
+use D3Creative\Sentinel\Support\PhpAdvisories;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -35,6 +36,19 @@ class AuditService
     const CACHE_UNWRITABLE_KEY = 'd3creative_sentinel_audit_unwritable';
 
     const EOL_DATE_PHP_API = 'https://endoflife.date/api/php.json';
+
+    // php-src's published security advisories, matched against the site's
+    // PHP version by Support\PhpAdvisories. Paged by a Link header cursor.
+    const GITHUB_PHP_ADVISORIES_API = 'https://api.github.com/repos/php/php-src/security-advisories?state=published&per_page=100';
+    const GITHUB_HEADERS = ['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'];
+    const PHP_ADVISORIES_MAX_PAGES = 5;
+
+    // The compact advisory list and its ETag, so a scan sends a conditional
+    // request (a 304 skips the download, though unauthenticated it still
+    // counts against GitHub's 60 an hour per IP) and an outage or rate limit
+    // keeps the last list instead of clearing the flag.
+    const PHP_ADVISORIES_CACHE_KEY = 'd3creative_sentinel_php_advisories';
+    const PHP_ADVISORIES_SCHEMA    = 1;
 
     // A plain stable release: 1.2.3, no pre-release or build suffix.
     const STABLE_VERSION_PATTERN = '/^[0-9]+\.[0-9]+\.[0-9]+$/';
@@ -486,10 +500,33 @@ class AuditService
         return $info;
     }
 
+    // Rebuilding the block drops the advisory check's keys, so it's
+    // re-applied from the stored list for the live version: a PHP upgrade
+    // past the fix clears the flag, and a branch change is judged on the
+    // new branch's fixes. Audits from before the check pass through as is.
+    protected function reconcilePhpAgainstLive(array $info, string $live): array
+    {
+        $php = $this->reconcilePhpVersionAgainstLive($info, $live);
+
+        if (! array_key_exists('security_checked', $info)) {
+            return $php;
+        }
+
+        try {
+            return $this->withPhpSecurity(
+                $php,
+                ! empty($info['security_checked']) && is_array($info['advisories'] ?? null) ? $info['advisories'] : null,
+                $live
+            );
+        } catch (\Throwable $e) {
+            return $info;
+        }
+    }
+
     // Status + label for PHP come from endoflife.date branch lifecycle, not
     // version comparison, so they stay as captured. Only the version pill
     // (current + is_latest) needs reconciling here.
-    protected function reconcilePhpAgainstLive(array $info, string $live): array
+    protected function reconcilePhpVersionAgainstLive(array $info, string $live): array
     {
         // With the branch lifecycle stored, recompute everything for the live
         // version: status, label and "N behind" after a PHP upgrade, and the
@@ -815,7 +852,9 @@ class AuditService
         $result = [
             'statamic'   => $this->statamicInfo($composer, $platform['statamic'], $platform['statamic_behind'] ?? null, $platform['statamic_newer'] ?? []),
             'laravel'    => $this->laravelInfo($composer, $platform['laravel'], $platform['laravel_behind'] ?? null, $platform['laravel_newer'] ?? []),
-            'php'        => $this->phpInfo($platform['php']),
+            'php'        => $this->phpSecurityCheckEnabled()
+                ? $this->withPhpSecurity($this->phpInfo($platform['php']), $platform['php_advisories'] ?? null, PHP_VERSION)
+                : $this->phpInfo($platform['php']),
             'license'    => $this->licenseInfo(),
             'composer'   => $composer,
             'npm'        => $npm,
@@ -834,22 +873,31 @@ class AuditService
     }
 
     /**
-     * Fire the three platform-version HTTP requests (Statamic, Laravel, PHP
-     * EOL) concurrently. Returns a map of parsed values; any individual
-     * endpoint that fails comes back as null without affecting the others,
-     * and a total pool failure (network adapter level) returns nulls across
-     * the board.
+     * Fire the platform-version HTTP requests (Statamic, Laravel, PHP EOL,
+     * PHP security advisories) concurrently. Returns a map of parsed values;
+     * any individual endpoint that fails comes back as null without
+     * affecting the others, and a total pool failure (network adapter
+     * level) returns nulls across the board. The advisories fall back to
+     * the stored list instead (see phpAdvisories()).
      */
     protected function fetchPlatformLatestVersions(): array
     {
+        $checkPhp = $this->phpSecurityCheckEnabled();
+        $stored   = $checkPhp ? $this->storedPhpAdvisories() : null;
+
         try {
             $responses = Http::pool(fn ($pool) => [
                 self::prepare($pool->as('statamic'), 5)->get(self::PACKAGIST_STATAMIC_API),
                 self::prepare($pool->as('laravel'), 5)->get(self::PACKAGIST_LARAVEL_API),
                 self::prepare($pool->as('php'), 5)->get(self::EOL_DATE_PHP_API),
+                $checkPhp
+                    ? self::prepare($pool->as('php_advisories'), 5)
+                        ->withHeaders(self::GITHUB_HEADERS + (! empty($stored['etag']) ? ['If-None-Match' => $stored['etag']] : []))
+                        ->get(self::GITHUB_PHP_ADVISORIES_API)
+                    : null,
             ]);
         } catch (\Throwable $e) {
-            return ['statamic' => null, 'laravel' => null, 'php' => null];
+            return ['statamic' => null, 'laravel' => null, 'php' => null, 'php_advisories' => $stored['advisories'] ?? null];
         }
 
         // Both Packagist slots failing to connect means Packagist is down for
@@ -870,6 +918,7 @@ class AuditService
             'statamic' => $this->extractLatestStableVersion($responses['statamic'] ?? null, 'statamic/cms'),
             'laravel'  => $this->extractLatestStableVersion($responses['laravel']  ?? null, 'laravel/framework'),
             'php'      => $this->extractEolBranches($responses['php'] ?? null),
+            'php_advisories' => $checkPhp ? $this->phpAdvisories($responses['php_advisories'] ?? null, $stored) : null,
             // How many stable releases the installed version is behind the newest.
             'statamic_behind' => $this->countStableReleasesNewerThan($responses['statamic'] ?? null, 'statamic/cms', \Statamic\Statamic::version()),
             'laravel_behind'  => $this->countStableReleasesNewerThan($responses['laravel']  ?? null, 'laravel/framework', app()->version()),
@@ -1021,6 +1070,135 @@ class AuditService
         $branches = $response->json();
 
         return is_array($branches) ? $branches : null;
+    }
+
+    /**
+     * The compact php-src advisory list for this scan. A 304 reuses the
+     * stored list; a new one is stored with its ETag. Anything else (no
+     * response, a 403 or 429 rate limit, a 5xx, an oversized or malformed
+     * body, a later page failing) keeps the stored list, so an outage never
+     * clears the flag. Null only when nothing has ever been fetched.
+     */
+    protected function phpAdvisories($response, ?array $stored): ?array
+    {
+        $fallback = $stored['advisories'] ?? null;
+
+        try {
+            if ($response instanceof \Illuminate\Http\Client\Response && $response->status() === 304) {
+                return $fallback;
+            }
+
+            $items = $this->advisoryPage($response);
+
+            if ($items === null) {
+                return $fallback;
+            }
+
+            $next = $this->nextPageUrl($response);
+
+            for ($page = 1; $next !== null && $page < self::PHP_ADVISORIES_MAX_PAGES; $page++) {
+                $more = self::prepare(Http::withOptions([]), 5)->withHeaders(self::GITHUB_HEADERS)->get($next);
+
+                // A partial list could miss the advisory that matters.
+                if (($moreItems = $this->advisoryPage($more)) === null) {
+                    return $fallback;
+                }
+
+                $items = array_merge($items, $moreItems);
+                $next  = $this->nextPageUrl($more);
+            }
+
+            $advisories = PhpAdvisories::compact($items);
+
+            try {
+                Cache::forever(self::PHP_ADVISORIES_CACHE_KEY, [
+                    'schema'     => self::PHP_ADVISORIES_SCHEMA,
+                    'etag'       => $response->header('ETag') ?: null,
+                    'fetched_at' => time(),
+                    'advisories' => $advisories,
+                ]);
+            } catch (\Throwable $e) {
+                // The next scan just fetches the whole list again.
+            }
+
+            return $advisories;
+        } catch (\Throwable $e) {
+            return $fallback;
+        }
+    }
+
+    /**
+     * A page of advisories, or null when the request failed. isOkResponse()
+     * accepts only a 200, so GitHub's rate-limit 403 counts as a failure.
+     */
+    protected function advisoryPage($response): ?array
+    {
+        if (! $this->isOkResponse($response)) {
+            return null;
+        }
+
+        $items = $response->json();
+
+        return is_array($items) && array_is_list($items) ? $items : null;
+    }
+
+    /**
+     * The Link header's rel="next" URL, only on api.github.com over HTTPS.
+     */
+    protected function nextPageUrl($response): ?string
+    {
+        if (! preg_match('/<([^>]+)>\s*;\s*rel="next"/', (string) $response->header('Link'), $m)) {
+            return null;
+        }
+
+        $parts = parse_url($m[1]);
+
+        return ($parts['scheme'] ?? null) === 'https' && ($parts['host'] ?? null) === 'api.github.com' ? $m[1] : null;
+    }
+
+    /**
+     * The stored advisory cache entry, or failing that the list on the audit
+     * mirrored to disk (which survives `cache:clear`), without an ETag.
+     */
+    protected function storedPhpAdvisories(): ?array
+    {
+        try {
+            $stored = Cache::get(self::PHP_ADVISORIES_CACHE_KEY);
+        } catch (\Throwable $e) {
+            $stored = null;
+        }
+
+        if (is_array($stored) && ($stored['schema'] ?? null) === self::PHP_ADVISORIES_SCHEMA && is_array($stored['advisories'] ?? null)) {
+            return $stored;
+        }
+
+        $mirrored = $this->readFromDisk()['php']['advisories'] ?? null;
+
+        return is_array($mirrored) ? ['etag' => null, 'advisories' => $mirrored] : null;
+    }
+
+    protected function phpSecurityCheckEnabled(): bool
+    {
+        return (bool) config('statamic-sentinel.php_security_check', true);
+    }
+
+    /**
+     * Merge the advisory check into a PHP block: the compact list (so
+     * reconcile can judge another version or branch without the network)
+     * and PhpAdvisories::summarise()'s keys. With no list at all, the check
+     * is marked as not done rather than read as "no update".
+     */
+    protected function withPhpSecurity(array $php, ?array $advisories, string $version): array
+    {
+        if ($advisories === null) {
+            return array_merge($php, ['security_checked' => false]);
+        }
+
+        return array_merge(
+            $php,
+            ['security_checked' => true, 'advisories' => $advisories],
+            PhpAdvisories::summarise(PhpAdvisories::affecting($advisories, $version), $version)
+        );
     }
 
     /**

@@ -6,6 +6,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases are git-tag driven
 (`composer.json` carries no `version` field).
 
+## [3.1.0] - 2026-10-23
+
+### Added
+
+- **PHP security updates are flagged, with their severity.** PHP was only compared with the
+  newest release, so a site one patch behind a security fix read as a routine "patch update
+  available". Sentinel now reads PHP's published security advisories on GitHub, and "A critical
+  security update is available for PHP." opens the status report when the site's PHP is older than
+  a release that fixes one, such as PHP2Shell in October 2026. The PHP row shows the fix and its
+  rating ("8.5.11 → 8.5.12, critical"), the utility lists each advisory, and the update report says
+  "Security fix applied" once PHP is updated, which clears the flag without a scan. Sites on
+  Ubuntu's or Debian's own PHP packages, which backport fixes without changing the version number,
+  get a "check with your host" note instead. Each scan makes one request to `api.github.com`,
+  which sends nothing about the site; `SENTINEL_PHP_SECURITY_CHECK=false` turns it off.
+
 ## [3.0.0] - 2026-10-09
 
 ### Fixed

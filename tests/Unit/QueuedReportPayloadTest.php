@@ -42,6 +42,8 @@ class QueuedReportPayloadTest extends TestCase
 
         $this->assertArrayNotHasKey('severities', $mailable->audit['composer']);
         $this->assertArrayNotHasKey('packages', $mailable->audit['composer']['outdated']);
+        $this->assertArrayNotHasKey('advisories', $mailable->audit['php']);
+        $this->assertSame('GHSA-php-1', $mailable->audit['php']['security_advisories'][0]['id']);
         $this->assertSame([], $mailable->viewData);
         $this->assertLessThan(strlen(serialize($this->audit())) / 4, strlen(serialize($mailable)));
     }
@@ -75,7 +77,12 @@ class QueuedReportPayloadTest extends TestCase
         return [
             'statamic'   => ['current' => '6.0.0', 'latest' => '6.1.0', 'status' => 'outdated', 'security_update_available' => true, 'releases_behind' => 3],
             'laravel'    => ['version' => '12.0.0', 'latest' => '12.1.0', 'status' => 'active', 'security_update_available' => false],
-            'php'        => ['version' => '8.4.0', 'latest' => '8.4.5', 'status' => 'active'],
+            'php'        => [
+                'version' => '8.4.0', 'latest' => '8.4.5', 'status' => 'active',
+                'security_checked' => true, 'security_update_available' => true, 'security_severity' => 'HIGH', 'security_fixed_in' => '8.4.5',
+                'security_advisories' => [['id' => 'GHSA-php-1', 'cve' => null, 'severity' => 'HIGH', 'summary' => 'Bad', 'url' => null, 'fixed_in' => '8.4.5']],
+                'advisories' => array_map(fn ($i) => ['id' => "GHSA-php-{$i}", 'severity' => 'HIGH', 'summary' => str_repeat('Long summary ', 10), 'fixed' => ['8.4' => '8.4.5']], range(1, 60)),
+            ],
             'license'    => ['supported' => true, 'status' => 'ok'],
             'composer'   => $eco,
             'npm'        => $eco,

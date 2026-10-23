@@ -43,6 +43,12 @@ class SentinelReport extends Mailable
             }
         }
 
+        // The full php-src advisory list (~20 KB) is kept for reconcile; the
+        // email only needs the ones affecting this site (security_advisories).
+        if (is_array($audit['php'] ?? null)) {
+            unset($audit['php']['advisories']);
+        }
+
         return $audit;
     }
 

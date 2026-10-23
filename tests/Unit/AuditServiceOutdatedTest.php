@@ -462,6 +462,7 @@ class AuditServiceOutdatedTest extends TestCase
                 'packages' => ['foo/bar' => [['version' => '2.0.0']]],
             ]),
             'endoflife.date/*' => Http::response([]),
+            'api.github.com/*' => Http::response([]),
         ]);
 
         // Statamic reads its own version from the host's composer.lock, which

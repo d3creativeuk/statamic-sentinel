@@ -83,8 +83,21 @@
         $outdated    = $latest && $current && version_compare($current, $latest, '<');
         $arrow       = $current . ' → ' . $latest;
 
+        // PHP's latest is the newest branch, so its security row points at
+        // the release that fixes the installed branch instead, with the
+        // advisory severity ("8.5.11 → 8.5.12, critical").
+        $fixedIn  = is_string($p['security_fixed_in'] ?? null) ? $p['security_fixed_in'] : null;
+        $severity = in_array($p['security_severity'] ?? null, ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], true) ? strtolower($p['security_severity']) : null;
+        $fixArrow = $fixedIn ? $current . ' → ' . $fixedIn . ($severity ? ', ' . $severity : '') : null;
+
         if ($security) {
-            return ['pills' => [['text' => 'Security update', 'colour' => '#dc2626']], 'detail' => $outdated ? $arrow : $current];
+            return ['pills' => [['text' => 'Security update', 'colour' => '#dc2626']], 'detail' => $fixArrow ?? ($outdated ? $arrow : $current)];
+        }
+
+        // A distro build's maintainers backport fixes without changing the
+        // version number, so this one may already be patched.
+        if (! empty($p['security_backport_possible']) && $fixArrow) {
+            return ['pills' => [['text' => 'Check with host', 'colour' => '#b45309']], 'note' => 'your host may have backported this fix; check with them', 'detail' => $fixArrow];
         }
 
         $pills = [];
@@ -174,7 +187,8 @@
                 || in_array($php['status']      ?? '', ['eol']);
 
     $securityUpdate = ($statamic['security_update_available'] ?? false)
-                   || ($laravel['security_update_available']  ?? false);
+                   || ($laravel['security_update_available']  ?? false)
+                   || ($php['security_update_available']      ?? false);
 
     // An invalid licence is a real operational problem (raise the red banner);
     // a renewal-due licence is a heads-up handled at the amber tier below.
@@ -207,9 +221,16 @@
             ? implode(', ', array_slice($list, 0, -1)) . ' and ' . end($list)
             : ($list[0] ?? '');
         $_parts = [];
-        $_secure = array_keys(array_filter(['Statamic' => $statamic['security_update_available'] ?? false, 'Laravel' => $laravel['security_update_available'] ?? false]));
-        if ($_secure) {
+        $_secure = array_keys(array_filter(['Statamic' => $statamic['security_update_available'] ?? false, 'Laravel' => $laravel['security_update_available'] ?? false, 'PHP' => $php['security_update_available'] ?? false]));
+        // PHP's advisories carry a severity; only critical and high are named here.
+        $_phpSeverity = in_array('PHP', $_secure, true) && in_array($php['security_severity'] ?? null, ['CRITICAL', 'HIGH'], true) ? strtolower($php['security_severity']) : null;
+        if ($_secure === ['PHP'] && $_phpSeverity) {
+            $_parts[] = 'A ' . $_phpSeverity . ' security update is available for PHP.';
+        } elseif ($_secure) {
             $_parts[] = (count($_secure) > 1 ? 'Security updates are' : 'A security update is') . ' available for ' . $_names($_secure) . '.';
+            if ($_phpSeverity) {
+                $_parts[] = 'The PHP update is rated ' . $_phpSeverity . '.';
+            }
         }
         if ($totalVulns > 0) {
             $_parts[] = $totalVulns . ' known ' . \Illuminate\Support\Str::plural('vulnerability', $totalVulns) . ' ' . ($totalVulns === 1 ? 'was' : 'were') . ' found in your packages.';

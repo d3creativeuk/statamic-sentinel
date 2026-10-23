@@ -4,7 +4,7 @@
 
 **Platform and dependency audits for Statamic sites.**
 
-Sentinel cross-references your installed versions against the OSV vulnerability database, endoflife.date, Packagist, and the npm registry, then surfaces ranked findings (vulnerabilities by severity, packages past EOL, available updates) directly in the Statamic Control Panel. It tracks a rolling 365-day history so you can diff snapshots and see exactly what moved between updates, and email reports can be sent on demand or on a daily, weekly, or monthly schedule.
+Sentinel cross-references your installed versions against the OSV vulnerability database, endoflife.date, PHP's security advisories on GitHub, Packagist, and the npm registry, then surfaces ranked findings (vulnerabilities by severity, packages past EOL, available updates) directly in the Statamic Control Panel. It tracks a rolling 365-day history so you can diff snapshots and see exactly what moved between updates, and email reports can be sent on demand or on a daily, weekly, or monthly schedule.
 
 ## Documentation
 
@@ -15,7 +15,7 @@ Sentinel cross-references your installed versions against the OSV vulnerability 
 ## What it shows
 
 - **Statamic version** - current version vs latest stable release
-- **PHP version** - with lifecycle status (Active / Security Only / End of Life)
+- **PHP version** - with lifecycle status (Active / Security Only / End of Life) and security updates, rated low to critical, from [PHP's security advisories](https://github.com/php/php-src/security/advisories)
 - **Composer vulnerabilities** - packages in `composer.lock` checked against the [OSV vulnerability database](https://osv.dev)
 - **npm vulnerabilities** - packages in `package-lock.json` checked against OSV
 - **Update history** - snapshot of versions and counts is recorded whenever any tracked value changes, viewable in the utility's **History** tab. Retained for 365 days. Each snapshot also stores per-package installed versions so update diffs can be reconstructed later.
@@ -113,6 +113,7 @@ This renders Sentinel fully unbranded ("Sentinel for Statamic", no link, no CTA 
 - `SENTINEL_SCAN_SCHEDULE` - run scans unattended through Laravel's scheduler: `daily` (04:00), `weekly` (Monday 04:00) or a cron expression such as `30 2 * * *`. Unset by default, so scans only run on demand or before a scheduled status report. Needs the host's `schedule:run` cron entry.
 - `private_packages` (in the published config) - names or wildcards such as `acme/*` or `@acme/*` for packages from Private Packagist, Satis or a private npm registry. A scan sends installed package names and versions to OSV, Packagist, npm and the Statamic marketplace; listed packages are skipped for update checks and left out of the OSV lookup. Packages from a path or VCS repository in `composer.json`, or from an npm scope mapped to another registry in `.npmrc`, are recognised as private automatically and are never compared with a public package of the same name.
 - `SENTINEL_VENDOR_SECURITY_CHECK=false` - stop Sentinel asking the Statamic marketplace which releases are flagged as security releases (for air-gapped installs or test environments). Statamic's own licence check may still call `outpost.statamic.com`. Default `true`.
+- `SENTINEL_PHP_SECURITY_CHECK=false` - stop Sentinel reading PHP's security advisories from `api.github.com` (for air-gapped installs or test environments). It's one request per scan, which sends nothing about the site. Sites on Ubuntu's or Debian's own PHP packages get a "check with your host" note rather than a security flag, since those packages backport fixes without changing the version number. Default `true`.
 - `SENTINEL_FREEZE_TIMEZONE` - display timezone for content-freeze times in the CP and freeze emails. Example: `SENTINEL_FREEZE_TIMEZONE='Europe/London'`.
   - **Unset (default):** times use the Laravel app timezone and render *without* timezone letters, e.g. `4 Jul 2026, 08:00`.
   - **Set:** times render the timezone abbreviation too, e.g. `4 Jul 2026, 08:00 BST`. When the configured zone differs from the server (app) timezone, both are shown side-by-side, e.g. `4 Jul 2026, 09:00 BST / 08:00 UTC`.

@@ -37,6 +37,15 @@ class HistoryService
     ];
 
     /**
+     * Tracked like the fields above, but only compared when both snapshots
+     * have the key. Snapshots from before a field existed would otherwise
+     * record a change (null !== false) on the first scan after upgrading.
+     */
+    const OPTIONAL_TRACKED_FIELDS = [
+        'php_security',
+    ];
+
+    /**
      * Per-package maps that also count as a change. Without them, a scan that
      * only moved package versions (staying behind the same newer major) or
      * swapped one vulnerable package for another left every total the same,
@@ -71,12 +80,12 @@ class HistoryService
                 // Snapshots recorded before parents were stored lack them. Fill
                 // them in from this scan of the same state, so the update
                 // report that's already waiting can say "braces via
-                // tailwindcss" and show a note saved on tailwindcss.
+                // tailwindcss" and show a note saved on tailwindcss. The same
+                // goes for the PHP advisory check, so a later fix is recorded
+                // against it.
                 $backfilled = false;
 
-                foreach (['composer', 'npm'] as $eco) {
-                    $key = "{$eco}_dependency_parents";
-
+                foreach (['composer_dependency_parents', 'npm_dependency_parents', 'php_security'] as $key) {
                     if (! array_key_exists($key, $entries[0]) && array_key_exists($key, $snapshot)) {
                         $entries[0][$key] = $snapshot[$key];
                         $backfilled = true;
@@ -230,7 +239,22 @@ class HistoryService
             // the severities above.
             'composer_dependency_parents' => $audit['composer']['dependency_parents'] ?? [],
             'npm_dependency_parents'      => $audit['npm']['dependency_parents']      ?? [],
-        ];
+        ] + self::phpSecuritySnapshot($audit['php'] ?? null);
+    }
+
+    /**
+     * `php_security`: the worst severity of the php-src advisories the site's
+     * PHP is exposed to, or null when it's clear. Left out when the check is
+     * turned off or the audit predates it; carryForwardFailedChecks() deals
+     * with a check that failed.
+     */
+    protected static function phpSecuritySnapshot($php): array
+    {
+        if (! is_array($php) || ! array_key_exists('security_checked', $php)) {
+            return [];
+        }
+
+        return ['php_security' => ! empty($php['security_update_available']) ? ($php['security_severity'] ?? 'UNKNOWN') : null];
     }
 
     /**
@@ -293,6 +317,16 @@ class HistoryService
         // would add an entry for every outage and another when it recovers.
         if (($snapshot['license_status'] ?? null) === 'unknown' && $previous !== null && array_key_exists('license_status', $previous)) {
             $snapshot['license_status'] = $previous['license_status'];
+        }
+
+        // Likewise a PHP advisory check that couldn't run: keep the last
+        // answer rather than record the flag clearing.
+        if (($audit['php']['security_checked'] ?? null) === false) {
+            if ($previous !== null && array_key_exists('php_security', $previous)) {
+                $snapshot['php_security'] = $previous['php_security'];
+            } else {
+                unset($snapshot['php_security']);
+            }
         }
 
         foreach (['composer', 'npm'] as $eco) {
@@ -367,6 +401,12 @@ class HistoryService
     {
         foreach (self::TRACKED_FIELDS as $field) {
             if (($a[$field] ?? null) !== ($b[$field] ?? null)) {
+                return false;
+            }
+        }
+
+        foreach (self::OPTIONAL_TRACKED_FIELDS as $field) {
+            if (array_key_exists($field, $a) && array_key_exists($field, $b) && $a[$field] !== $b[$field]) {
                 return false;
             }
         }

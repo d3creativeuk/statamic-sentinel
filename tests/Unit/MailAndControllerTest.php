@@ -69,6 +69,38 @@ class MailAndControllerTest extends TestCase
         $this->assertStringContainsString('3 Aug 2026, 14:05', $html);
     }
 
+    /**
+     * Updating PHP past a php-src advisory's fix is a security fix, not a
+     * routine update, and the report says so.
+     */
+    public function test_a_cleared_php_security_flag_reads_as_a_security_fix(): void
+    {
+        $this->app['view']->addNamespace('statamic-sentinel', __DIR__ . '/../../resources/views');
+
+        $before = ['recorded_at' => '2026-10-22T09:00:00+00:00', 'php' => '8.5.11', 'php_security' => 'CRITICAL'];
+        $after  = ['recorded_at' => '2026-10-23T09:00:00+00:00', 'php' => '8.5.12', 'php_security' => null];
+
+        $report = UpdateReportBuilder::build($after, $before);
+
+        $this->assertTrue($report['platform']['php']['security_fixed']);
+        $this->assertTrue($report['has_changes']);
+
+        $html = (string) view('statamic-sentinel::emails.update-report', [
+            'report' => $report, 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update',
+        ]);
+        $phpRow = substr($html, strpos($html, '>PHP<'), 1500);
+
+        $this->assertStringContainsString('>Security fix applied</span>', $phpRow);
+        $this->assertStringNotContainsString('>Updated</span>', $phpRow);
+
+        // A fix with no version change (the advisory narrowed) still counts.
+        $this->assertTrue(UpdateReportBuilder::build(['php' => '8.5.11', 'php_security' => null], $before)['has_changes']);
+
+        // Snapshots without the key (before the check, or with it off) don't.
+        $this->assertFalse(UpdateReportBuilder::build(['php' => '8.5.11'], $before)['platform']['php']['security_fixed']);
+        $this->assertFalse(UpdateReportBuilder::build(['php' => '8.5.11', 'php_security' => null], ['php' => '8.5.11'])['has_changes']);
+    }
+
     protected function recipients($input)
     {
         $method = new ReflectionMethod(SentinelController::class, 'validateRecipientsInput');
