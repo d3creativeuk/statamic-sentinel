@@ -280,11 +280,15 @@
     if ($statamicCurrent && $statamicLatest && version_compare($statamicCurrent, $statamicLatest, '<')) {
         if ($statamicBehind > 0) {
             // Patch releases are bug fixes: say so, and that they can wait,
-            // unless one of them is a security fix.
-            $statamicPatch = $updateTier($statamicCurrent, $statamicLatest, 'Statamic') === 'patch';
+            // unless one of them is a security fix. The tier matches the
+            // row's pill, but only where it describes every release in the
+            // gap: all of them for a patch, the one release otherwise
+            // (5 behind a minor update can include patches).
+            $statamicTier  = $updateTier($statamicCurrent, $statamicLatest, 'Statamic');
+            $statamicPatch = $statamicTier === 'patch';
             $introMessage = 'Your website is running Statamic ' . $statamicCurrent . '. '
                 . 'The latest version is ' . $statamicLatest . '. '
-                . "That's " . $statamicBehind . ' ' . ($statamicPatch ? 'patch ' : '') . \Illuminate\Support\Str::plural('version', $statamicBehind) . ' behind'
+                . "That's " . $statamicBehind . ' ' . ($statamicPatch || $statamicBehind === 1 ? $statamicTier . ' ' : '') . \Illuminate\Support\Str::plural('version', $statamicBehind) . ' behind'
                 . (! empty($statamic['security_update_available'])
                     ? ($statamicBehind === 1 ? ', and it includes a security fix.' : ', including a security fix.')
                     : ($statamicPatch ? ', not urgent.' : '.'));

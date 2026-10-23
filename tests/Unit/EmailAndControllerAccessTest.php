@@ -83,7 +83,7 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringContainsString("Did you know?</strong> Your website isn't a single piece of software.", $rendered['status']);
 
         // The banner reads like an email about the Statamic install.
-        $this->assertStringContainsString("Your website is running Statamic 6.0.0. The latest version is 6.1.0. That&#039;s 1 version behind, and it includes a security fix.", $rendered['status']);
+        $this->assertStringContainsString("Your website is running Statamic 6.0.0. The latest version is 6.1.0. That&#039;s 1 minor version behind, and it includes a security fix.", $rendered['status']);
 
         $licensed = $this->audit();
         $licensed['license']['status'] = 'ok';
@@ -137,7 +137,13 @@ class EmailAndControllerAccessTest extends TestCase
         $laravelFix['laravel']['security_update_available'] = true;
         $this->assertMatchesRegularExpression('#Statamic 6\.1\.0, the latest version\.</div>\s*<div[^>]*><strong[^>]*>Your Statamic website needs attention\.</strong> A security update is available for Laravel\.</div>#', (new SentinelReport($laravelFix))->render());
 
-        // A minor gap reads as plain versions.
+        // One release behind names its tier, matching the row's pill.
+        $patchBehind['statamic'] = ['current' => '6.36.0', 'latest' => '6.37.0', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 1];
+        $this->assertStringContainsString('The latest version is 6.37.0. That&#039;s 1 minor version behind.</div>', (new SentinelReport($patchBehind))->render());
+        $patchBehind['statamic'] = ['current' => '5.73.2', 'latest' => '6.0.0', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 1];
+        $this->assertStringContainsString('That&#039;s 1 major version behind.</div>', (new SentinelReport($patchBehind))->render());
+
+        // A wider minor gap includes patch releases, so it reads as plain versions.
         $patchBehind['statamic'] = ['current' => '6.30.0', 'latest' => '6.35.1', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 5];
         $this->assertStringContainsString('That&#039;s 5 versions behind.', (new SentinelReport($patchBehind))->render());
 
