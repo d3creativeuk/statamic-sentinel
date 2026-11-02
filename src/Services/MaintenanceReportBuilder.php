@@ -125,19 +125,9 @@ class MaintenanceReportBuilder
             $updateTiers[$tier] = $platformTiers[$tier] + $composer['tiers'][$tier] + $npm['tiers'][$tier];
         }
 
-        // History only goes back to the oldest kept snapshot (it's pruned after
-        // HistoryService::RETENTION_DAYS, and nothing exists before Sentinel
-        // was installed). When the plan started earlier, the counts can't cover
-        // the start of it, so say where the records begin.
-        $oldestAt    = self::parse($ordered[0]['recorded_at'] ?? null);
-        $recordsFrom = $oldestAt !== null && $oldestAt->startOfDay()->greaterThan($windowStart->startOfDay())
-            ? self::display($oldestAt)
-            : null;
-
         return [
             'has_data'               => true,
             'since'                  => self::display($since),
-            'records_from'           => $recordsFrom,
             'to'                     => self::display(self::parse($newest['recorded_at'] ?? null) ?? $since),
             'plan'                   => $planOut,
             'platform'               => $platform,
@@ -236,7 +226,6 @@ class MaintenanceReportBuilder
         return [
             'has_data'               => false,
             'since'                  => null,
-            'records_from'           => null,
             'to'                     => null,
             'plan'                   => $planOut,
             'platform'               => [

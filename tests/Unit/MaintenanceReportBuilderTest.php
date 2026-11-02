@@ -193,18 +193,6 @@ class MaintenanceReportBuilderTest extends TestCase
         $this->assertNull($report['to']);
     }
 
-    public function test_notes_where_records_start_when_the_plan_predates_them(): void
-    {
-        $early = MaintenanceReportBuilder::build($this->history(), ['start_date' => '2026-01-14']);
-        $this->assertSame('1 Apr 2026', $early['records_from']);
-
-        $covered = MaintenanceReportBuilder::build($this->history(), ['start_date' => '2026-04-14']);
-        $this->assertNull($covered['records_from']);
-
-        $sameDay = MaintenanceReportBuilder::build($this->history(), ['start_date' => '2026-04-01']);
-        $this->assertNull($sameDay['records_from']);
-    }
-
     public function test_empty_history_has_no_data(): void
     {
         $report = MaintenanceReportBuilder::build([], ['start_date' => '2026-04-14']);
