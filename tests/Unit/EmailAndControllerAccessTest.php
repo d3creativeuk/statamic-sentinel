@@ -86,6 +86,10 @@ class EmailAndControllerAccessTest extends TestCase
             $this->assertMatchesRegularExpression('/(generated|sent) by .*\./s', $html, $name);
         }
 
+        // The plan's name heads the report.
+        $this->assertStringContainsString('>Care Plan summary</div>', $rendered['maintenance']);
+        $this->assertStringContainsString('>Plan Summary</div>', (new SentinelMaintenanceReport(MaintenanceReportBuilder::build([], [])))->render());
+
         // The period from the plan start, rounded to the nearest month, and the updates by size.
         $this->assertStringContainsString('In the last 3 months example.test has received 2 updates (1 major, 1 minor), including 1 security update (1 high).', strip_tags($rendered['maintenance']));
         // With security issues, the pill is the whole row summary.

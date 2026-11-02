@@ -34,7 +34,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - **The Plan Summary opens with the period and the size of the updates.** "Since your Core
   package started on 14 Jan 2026, your site has received 171 updates." now reads "In the last 10
   months d3creative.uk has received 171 updates (1 major, 7 minor, 42 patch).", rounded to the
-  nearest month.
+  nearest month. The plan's name moves to the header ("Core package summary").
 
 ## [3.0.0] - 2026-10-09
 
