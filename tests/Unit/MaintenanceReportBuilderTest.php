@@ -15,6 +15,14 @@ use D3Creative\Sentinel\Tests\TestCase;
  */
 class MaintenanceReportBuilderTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        \Carbon\Carbon::setTestNow();
+        \Carbon\CarbonImmutable::setTestNow();
+
+        parent::tearDown();
+    }
+
     /**
      * A fixed history: three snapshots (newest-first, as HistoryService::all()
      * returns) with known versions, package maps, and vuln maps. S0 pre-dates
@@ -91,6 +99,27 @@ class MaintenanceReportBuilderTest extends TestCase
         // Plan context is echoed back for the email.
         $this->assertSame('Gold Care Plan', $report['plan']['name']);
         $this->assertSame('14 Apr 2026', $report['plan']['start']);
+    }
+
+    public function test_updates_are_split_by_size_and_the_period_is_rounded_to_months(): void
+    {
+        \Carbon\CarbonImmutable::setTestNow('2026-10-20');
+        \Carbon\Carbon::setTestNow('2026-10-20');
+
+        $report = MaintenanceReportBuilder::build($this->history(), ['start_date' => '2026-04-14']);
+
+        // Statamic 6.10 -> 6.11 -> 6.12, a/a, c/c and x are minor; Laravel 11 -> 12 and b/b major.
+        $this->assertSame(['major' => 2, 'minor' => 5, 'patch' => 0], $report['update_tiers']);
+        $this->assertSame(['major' => 1, 'minor' => 2, 'patch' => 0], $report['composer']['tiers']);
+
+        // 14 Apr to 20 Oct is a little over six months.
+        $this->assertSame('6 months', $report['period']);
+
+        \Carbon\CarbonImmutable::setTestNow('2026-05-14');
+        $this->assertSame('month', MaintenanceReportBuilder::build($this->history(), ['start_date' => '2026-04-14'])['period']);
+
+        \Carbon\CarbonImmutable::setTestNow('2026-04-28');
+        $this->assertSame('2 weeks', MaintenanceReportBuilder::build($this->history(), ['start_date' => '2026-04-14'])['period']);
     }
 
     public function test_flags_security_related_updates_and_severity(): void

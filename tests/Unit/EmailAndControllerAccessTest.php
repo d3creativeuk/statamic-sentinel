@@ -39,6 +39,14 @@ class EmailAndControllerAccessTest extends TestCase
         $this->registerViews();
     }
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        \Carbon\CarbonImmutable::setTestNow();
+
+        parent::tearDown();
+    }
+
     public function test_every_email_renders_with_current_data(): void
     {
         $freeze = [
@@ -55,6 +63,10 @@ class EmailAndControllerAccessTest extends TestCase
             ['recorded_at' => '2026-09-02T09:00:00Z', 'statamic' => '6.1.0', 'php' => '8.4.0', 'composer_packages' => ['a/a' => '2.0.0'], 'npm_packages' => ['x' => '1.1.0'], 'composer_vuln_packages' => []],
             ['recorded_at' => '2026-09-01T09:00:00Z', 'statamic' => '6.0.0', 'php' => '8.3.0', 'composer_packages' => ['a/a' => '1.0.0'], 'npm_packages' => ['x' => '1.0.0'], 'composer_vuln_packages' => ['a/a' => 1]]
         );
+
+        // The Plan Summary's "In the last N months" counts from today.
+        Carbon::setTestNow('2026-11-02');
+        \Carbon\CarbonImmutable::setTestNow('2026-11-02');
 
         $maintenance = MaintenanceReportBuilder::build([
             ['recorded_at' => '2026-09-02T09:00:00Z', 'statamic' => '6.1.0', 'composer_packages' => ['a/a' => '2.0.0'], 'composer_vuln_packages' => []],
@@ -74,7 +86,8 @@ class EmailAndControllerAccessTest extends TestCase
             $this->assertMatchesRegularExpression('/(generated|sent) by .*\./s', $html, $name);
         }
 
-        $this->assertStringContainsString('Care Plan', $rendered['maintenance']);
+        // The period from the plan start, rounded to the nearest month, and the updates by size.
+        $this->assertStringContainsString('In the last 3 months example.test has received 2 updates (1 major, 1 minor), including 1 security update (1 high).', strip_tags($rendered['maintenance']));
         // With security issues, the pill is the whole row summary.
         $this->assertStringContainsString('1 security issue</span>', $rendered['status']);
         $this->assertStringNotContainsString('across 1 package', $rendered['status']);

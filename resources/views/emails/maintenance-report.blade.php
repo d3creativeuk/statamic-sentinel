@@ -37,10 +37,8 @@
     $totalUpdates = (int) ($report['total_updates'] ?? 0);
     $totalSec     = (int) ($report['total_security_updates'] ?? 0);
 
-    $planLabel = ! empty($plan['name']) ? $plan['name'] : 'maintenance plan';
-
-    // Intro line - only the plan name, date and the update counts are bold; the
-    // rest is normal weight. Dynamic parts are escaped before being marked up.
+    // Intro line - only the update counts are bold; the rest is normal
+    // weight. Dynamic parts are escaped before being marked up.
     $strong        = fn ($s) => '<strong style="font-weight:600;">' . e($s) . '</strong>';
     $updatesPhrase = $totalUpdates . ' ' . \Illuminate\Support\Str::plural('update', $totalUpdates);
 
@@ -59,11 +57,20 @@
         }
     }
 
-    if (! empty($plan['start'])) {
-        $intro = 'Since your ' . $strong($planLabel) . ' started on ' . $strong($plan['start'])
-               . ', your site has received ' . $strong($updatesPhrase) . $securityClause . '.';
+    // "In the last 6 months d3creative.uk has received 171 updates (1 major,
+    // 7 minor, 42 patch)": the period runs from the plan start (or the first
+    // record), rounded to the nearest month.
+    $tierParts = [];
+    foreach (array_filter((array) ($report['update_tiers'] ?? [])) as $tier => $n) {
+        $tierParts[] = (int) $n . ' ' . $tier;
+    }
+    $siteName = count($hosts ?? []) === 1 ? $hosts[0] : 'your site';
+
+    if (! empty($report['period'])) {
+        $intro = 'In the last ' . e($report['period']) . ' ' . e($siteName) . ' has received ' . $strong($updatesPhrase)
+               . ($tierParts ? ' (' . e(implode(', ', $tierParts)) . ')' : '') . $securityClause . '.';
     } else {
-        $intro = 'Your site has received ' . $strong($updatesPhrase) . ' over this period' . $securityClause . '.';
+        $intro = ucfirst(e($siteName)) . ' has received ' . $strong($updatesPhrase) . ' over this period' . $securityClause . '.';
     }
 
     // Formatted human date range for the header.

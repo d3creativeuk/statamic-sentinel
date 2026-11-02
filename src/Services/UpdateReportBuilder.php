@@ -98,6 +98,30 @@ class UpdateReportBuilder
         ];
     }
 
+    /**
+     * 'major', 'minor' or 'patch' for a version change, from the first two
+     * numbers, or null when either side isn't X.Y (a branch install, a
+     * package that was added). PHP ships each X.Y as its own branch, so with
+     * $branchIsMajor a changed second number counts as major, as it does on
+     * the status report's PHP row.
+     */
+    public static function updateTier(?string $from, ?string $to, bool $branchIsMajor = false): ?string
+    {
+        if (! preg_match('/^v?(\d+)\.(\d+)/', (string) $from, $f) || ! preg_match('/^v?(\d+)\.(\d+)/', (string) $to, $t)) {
+            return null;
+        }
+
+        if ($f[1] !== $t[1]) {
+            return 'major';
+        }
+
+        if ($f[2] !== $t[2]) {
+            return $branchIsMajor ? 'major' : 'minor';
+        }
+
+        return 'patch';
+    }
+
     public static function diffPlatform(?string $from, ?string $to): array
     {
         return [

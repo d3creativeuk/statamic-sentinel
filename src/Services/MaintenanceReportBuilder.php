@@ -76,8 +76,9 @@ class MaintenanceReportBuilder
             'php'      => ['count' => 0, 'from' => $baseline['php']      ?? null, 'to' => $baseline['php']      ?? null],
         ];
 
-        $composer = self::freshEco();
-        $npm      = self::freshEco();
+        $composer      = self::freshEco();
+        $npm           = self::freshEco();
+        $platformTiers = self::freshTiers();
 
         for ($i = 1; $i < count($ordered); $i++) {
             $prev  = $ordered[$i - 1];
@@ -91,6 +92,10 @@ class MaintenanceReportBuilder
             foreach (['statamic', 'laravel', 'php'] as $key) {
                 if (UpdateReportBuilder::diffPlatform($prev[$key] ?? null, $cur[$key] ?? null)['changed']) {
                     $platform[$key]['count']++;
+
+                    if ($tier = UpdateReportBuilder::updateTier($prev[$key], $cur[$key], $key === 'php')) {
+                        $platformTiers[$tier]++;
+                    }
                 }
             }
 
@@ -113,6 +118,13 @@ class MaintenanceReportBuilder
         $totalUpdates = $platform['statamic']['count'] + $platform['laravel']['count'] + $platform['php']['count']
             + $composer['updates'] + $npm['updates'];
 
+        // The same updates by size. One whose version isn't X.Y (a branch
+        // install) has no tier, so these can add up to less than the total.
+        $updateTiers = self::freshTiers();
+        foreach ($updateTiers as $tier => $n) {
+            $updateTiers[$tier] = $platformTiers[$tier] + $composer['tiers'][$tier] + $npm['tiers'][$tier];
+        }
+
         // History only goes back to the oldest kept snapshot (it's pruned after
         // HistoryService::RETENTION_DAYS, and nothing exists before Sentinel
         // was installed). When the plan started earlier, the counts can't cover
@@ -132,8 +144,29 @@ class MaintenanceReportBuilder
             'composer'               => $composer,
             'npm'                    => $npm,
             'total_updates'          => $totalUpdates,
+            'update_tiers'           => $updateTiers,
+            'period'                 => self::period($since),
             'total_security_updates' => $composer['security_updates'] + $npm['security_updates'],
         ];
+    }
+
+    /**
+     * How long ago the window started, rounded to the nearest month ("6
+     * months", "month" for one), or in weeks when that's under half a month,
+     * for "In the last 6 months ...".
+     */
+    protected static function period(CarbonImmutable $since): string
+    {
+        $days   = abs($since->diffInDays(CarbonImmutable::now()));
+        $months = (int) round($days / 30.436875);
+
+        if ($months >= 1) {
+            return $months === 1 ? 'month' : $months . ' months';
+        }
+
+        $weeks = max(1, (int) round($days / 7));
+
+        return $weeks === 1 ? 'week' : $weeks . ' weeks';
     }
 
     /**
@@ -154,6 +187,10 @@ class MaintenanceReportBuilder
 
         foreach ($updated as $pkg) {
             $eco['updates']++;
+
+            if ($tier = UpdateReportBuilder::updateTier($pkg['from'] ?? null, $pkg['to'] ?? null)) {
+                $eco['tiers'][$tier]++;
+            }
 
             $name = $pkg['name'] ?? null;
             if ($name === null || (int) ($prevVulns[$name] ?? 0) < 1) {
@@ -182,10 +219,16 @@ class MaintenanceReportBuilder
     {
         return [
             'updates'                        => 0,
+            'tiers'                          => self::freshTiers(),
             'security_updates'               => 0,
             'security_by_severity'           => array_fill_keys(self::SEVERITIES, 0),
             'security_updates_with_severity' => 0,
         ];
+    }
+
+    protected static function freshTiers(): array
+    {
+        return ['major' => 0, 'minor' => 0, 'patch' => 0];
     }
 
     protected static function emptyResult(array $planOut): array
@@ -204,6 +247,8 @@ class MaintenanceReportBuilder
             'composer'               => self::freshEco(),
             'npm'                    => self::freshEco(),
             'total_updates'          => 0,
+            'update_tiers'           => self::freshTiers(),
+            'period'                 => null,
             'total_security_updates' => 0,
         ];
     }

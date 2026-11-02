@@ -102,20 +102,13 @@
     // packages (...) updated since the last report, including Statamic
     // 6.35.0 → 6.36.0." A version that isn't X.Y (a branch install, a
     // package added for a security fix) counts in the total but no tier.
-    $updateTier = function ($from, $to) {
-        if (! preg_match('/^v?(\d+)\.(\d+)/', (string) $from, $f) || ! preg_match('/^v?(\d+)\.(\d+)/', (string) $to, $t)) {
-            return null;
-        }
-
-        return $f[1] !== $t[1] ? 'major' : ($f[2] !== $t[2] ? 'minor' : 'patch');
-    };
-    $updatedSummary = function (array $eco, string $label) use ($updateTier) {
+    $updatedSummary = function (array $eco, string $label) {
         $count = count($eco['updated'] ?? []);
         if ($count === 0) return null;
 
         $tiers = ['major' => 0, 'minor' => 0, 'patch' => 0];
         foreach ($eco['updated'] as $u) {
-            if ($tier = $updateTier($u['from'] ?? null, $u['to'] ?? null)) $tiers[$tier]++;
+            if ($tier = \D3Creative\Sentinel\Services\UpdateReportBuilder::updateTier($u['from'] ?? null, $u['to'] ?? null)) $tiers[$tier]++;
         }
         $parts = [];
         foreach (array_filter($tiers) as $tier => $n) $parts[] = $n . ' ' . $tier;

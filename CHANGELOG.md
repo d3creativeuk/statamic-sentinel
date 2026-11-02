@@ -31,6 +31,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   updated." it now reads, for example, "50 npm packages (1 major, 7 minor, 42 patch) and 20
   Composer packages (1 major, 5 minor, 14 patch) updated since the last report, including Statamic
   6.35.0 → 6.36.0."
+- **The Plan Summary opens with the period and the size of the updates.** "Since your Core
+  package started on 14 Jan 2026, your site has received 171 updates." now reads "In the last 10
+  months d3creative.uk has received 171 updates (1 major, 7 minor, 42 patch).", rounded to the
+  nearest month.
 
 ## [3.0.0] - 2026-10-09
 
