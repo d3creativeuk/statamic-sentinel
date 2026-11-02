@@ -12,21 +12,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - **PHP security updates are flagged, with their severity.** PHP was only compared with the
   newest release, so a site one patch behind a security fix read as a routine "patch update
-  available". Sentinel now reads PHP's published security advisories on GitHub, and the PHP row
-  shows a security update when the site's PHP is older than a release that fixes one, such as
-  PHP2Shell in October 2026, with the fix and its rating ("8.5.11 → 8.5.12, critical"). The
-  utility lists each advisory, and the update report says "Security fix applied" once PHP is
-  updated, which clears the flag without a scan. Sites on Ubuntu's or Debian's own PHP packages,
-  which backport fixes without changing the version number, get a "check with your host" note
-  instead. Each scan makes one request to `api.github.com`, which sends nothing about the site;
-  `SENTINEL_PHP_SECURITY_CHECK=false` turns it off.
+  available". Sentinel now reads PHP's published security advisories on GitHub, and when the
+  site's PHP is older than a release that fixes one, such as PHP2Shell in October 2026, the PHP row
+  in the widget, utility and status report shows a security update with the fix and its rating
+  ("8.5.11 → 8.5.12, critical"). The utility lists each advisory, and the update report says
+  "Security fix applied" once PHP is updated, which clears the flag without a scan. Sites on
+  Ubuntu's or Debian's own PHP packages, which backport fixes without changing the version number,
+  get a "check with your host" note instead. Each scan makes one request to `api.github.com`,
+  which sends nothing about the site; `SENTINEL_PHP_SECURITY_CHECK=false` turns it off.
 
 ### Changed
 
-- **The status report no longer opens with a summary.** "Your website is running Statamic 6.36.0.
-  The latest version is 6.39.0." and "Your Statamic website needs attention." repeated what the
-  rows below already show, so the report now starts with its "Did you know?" paragraph and the
-  rows.
 - **The update report's opening says what was updated.** Under "Your Statamic website has been
   updated." it now reads, for example, "50 npm packages (1 major, 7 minor, 42 patch) and 20
   Composer packages (1 major, 5 minor, 14 patch) updated since the last report, including Statamic
@@ -34,8 +30,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - **The Plan Summary opens with the period and the size of the updates.** "Since your Core
   package started on 14 Jan 2026, your site has received 171 updates." now reads "In the last 10
   months d3creative.uk has received 171 updates (1 major, 7 minor, 42 patch).", rounded to the
-  nearest month. The plan's name moves to the header ("Core package summary"), and the note
-  saying where Sentinel's records start is gone.
+  nearest month. The plan's name moves to the header ("Core package summary").
+
+### Removed
+
+- **The status report's opening summary.** "Your website is running Statamic 6.36.0. The latest
+  version is 6.39.0." and "Your Statamic website needs attention." repeated what the rows below
+  already show, so the report now starts with its "Did you know?" paragraph and the rows.
+- **The Plan Summary's note on where Sentinel's records start.** "Sentinel's records for this site
+  start on 5 May 2026, so updates made before then aren't included." is no longer shown.
 
 ## [3.0.0] - 2026-10-09
 
