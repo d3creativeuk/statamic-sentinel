@@ -82,75 +82,11 @@ class EmailAndControllerAccessTest extends TestCase
 
         $this->assertStringContainsString("Did you know?</strong> Your website isn't a single piece of software.", $rendered['status']);
 
-        // The banner reads like an email about the Statamic install.
-        $this->assertStringContainsString("Your website is running Statamic 6.0.0. The latest version is 6.1.0. That&#039;s 1 minor version behind, and it includes a security fix.", $rendered['status']);
-
-        $licensed = $this->audit();
-        $licensed['license']['status'] = 'ok';
-        $licensed['statamic']['releases_behind'] = 34;
-        $licensedHtml = (new SentinelReport($licensed))->render();
-        $this->assertStringContainsString('That&#039;s 34 versions behind, including a security fix.</div>', $licensedHtml);
-        $this->assertStringNotContainsString('active license', $licensedHtml);
-
-        // Out of date with no behind count: the standard headline, not a shorter message.
-        $noCount = $this->audit();
-        unset($noCount['statamic']['releases_behind']);
-        $noCountHtml = (new SentinelReport($noCount))->render();
-        $this->assertStringNotContainsString('Your website is running Statamic', $noCountHtml);
-        $this->assertStringContainsString('Your Statamic website needs attention', $noCountHtml);
-
-        $current = $this->audit();
-        $current['statamic'] = ['current' => '6.1.0', 'latest' => '6.1.0', 'is_latest' => true, 'status' => 'ok'];
-        $this->assertStringContainsString('Your website is running Statamic 6.1.0, the latest version.', (new SentinelReport($current))->render());
-
-        // The greeting covers Statamic only, so something urgent elsewhere
-        // (here vulnerabilities and an end-of-life PHP) follows it rather
-        // than hiding behind "the latest version".
-        $currentHtml = (new SentinelReport($current))->render();
-        $this->assertMatchesRegularExpression('#Statamic 6\.1\.0, the latest version\.</div>\s*<div[^>]*margin-top:12px;[^>]*><strong[^>]*>Your Statamic website needs attention\.</strong> 2 known vulnerabilities were found in your packages\. PHP 8\.1 has reached end of life\.</div>#', $currentHtml);
-
-        // With nothing urgent the greeting stands alone.
-        $healthy = $current;
-        $healthy['php'] = ['version' => '8.5.0', 'latest' => '8.5.0', 'is_latest' => true, 'status' => 'active', 'label' => 'Active Support'];
-        $healthy['license'] = ['supported' => true, 'status' => 'ok'];
-        foreach (['composer', 'npm'] as $eco) {
-            $healthy[$eco] = ['status' => 'ok', 'total_vulns' => 0, 'counts' => [], 'severities' => [], 'by_package' => [], 'outdated' => ['total' => 0, 'packages' => []]];
-        }
-        $healthyHtml = (new SentinelReport($healthy))->render();
-        $this->assertStringContainsString('running Statamic 6.1.0, the latest version.', $healthyHtml);
-        $this->assertStringNotContainsString('good health', $healthyHtml);
-
-        // A patch release behind is said to be one, and not urgent...
-        $patchBehind = $healthy;
-        $patchBehind['statamic'] = ['current' => '6.30.0', 'latest' => '6.30.1', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 1];
-        $this->assertStringContainsString('The latest version is 6.30.1. That&#039;s 1 patch version behind, not urgent.', (new SentinelReport($patchBehind))->render());
-
-        // ...unless it's a security fix, which the opening always names.
-        $patchBehind['statamic']['security_update_available'] = true;
-        $securityPatchHtml = (new SentinelReport($patchBehind))->render();
-        $this->assertStringContainsString('That&#039;s 1 patch version behind, and it includes a security fix.', $securityPatchHtml);
-        $this->assertStringContainsString('A security update is available for Statamic.', $securityPatchHtml);
-        $this->assertStringNotContainsString('not urgent', $securityPatchHtml);
-
-        // A Laravel security fix is named even when Statamic is current.
-        $laravelFix = $healthy;
-        $laravelFix['laravel']['security_update_available'] = true;
-        $this->assertMatchesRegularExpression('#Statamic 6\.1\.0, the latest version\.</div>\s*<div[^>]*><strong[^>]*>Your Statamic website needs attention\.</strong> A security update is available for Laravel\.</div>#', (new SentinelReport($laravelFix))->render());
-
-        // One release behind names its tier, matching the row's pill.
-        $patchBehind['statamic'] = ['current' => '6.36.0', 'latest' => '6.37.0', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 1];
-        $this->assertStringContainsString('The latest version is 6.37.0. That&#039;s 1 minor version behind.</div>', (new SentinelReport($patchBehind))->render());
-        $patchBehind['statamic'] = ['current' => '5.73.2', 'latest' => '6.0.0', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 1];
-        $this->assertStringContainsString('That&#039;s 1 major version behind.</div>', (new SentinelReport($patchBehind))->render());
-
-        // A wider minor gap includes patch releases, so it reads as plain versions.
-        $patchBehind['statamic'] = ['current' => '6.30.0', 'latest' => '6.35.1', 'is_latest' => false, 'status' => 'outdated', 'releases_behind' => 5];
-        $this->assertStringContainsString('That&#039;s 5 versions behind.', (new SentinelReport($patchBehind))->render());
-
-        // An unknown latest version (registry unreachable) isn't "the latest".
-        $unknown = $this->audit();
-        $unknown['statamic'] = ['current' => '6.1.0', 'latest' => null, 'status' => 'unknown'];
-        $this->assertStringNotContainsString('the latest version.', (new SentinelReport($unknown))->render());
+        // No opening summary: the rows carry it, and repeating them above was
+        // redundant. The context paragraph comes straight after the header.
+        $this->assertMatchesRegularExpression('#<div style="padding:28px 32px;">\s*<div[^>]*><strong[^>]*>Did you know\?</strong>#', $rendered['status']);
+        $this->assertStringNotContainsString('Your website is running Statamic', $rendered['status']);
+        $this->assertStringNotContainsString('needs attention', $rendered['status']);
 
         // A failed update check says so instead of "Up to date".
         $failed = $this->audit();
@@ -197,10 +133,10 @@ class EmailAndControllerAccessTest extends TestCase
 
     /**
      * PHP2Shell: a site one patch behind read "Patch, update available".
-     * PHP's security fix is now named in the opening like Statamic's and
-     * Laravel's, critical and high with their severity.
+     * The PHP row now shows the security update, the fix on the installed
+     * branch and its severity.
      */
-    public function test_a_php_security_update_is_named_with_its_severity(): void
+    public function test_a_php_security_update_shows_its_fix_and_severity(): void
     {
         $audit = $this->audit();
         $audit['statamic'] = ['current' => '6.1.0', 'latest' => '6.1.0', 'is_latest' => true, 'status' => 'ok'];
@@ -217,33 +153,24 @@ class EmailAndControllerAccessTest extends TestCase
         ];
 
         $html = (new SentinelReport($audit))->render();
-        $this->assertStringContainsString('Your Statamic website needs attention.</strong> A critical security update is available for PHP.', $html);
 
         // The row points at the fix on the installed branch, not the newest branch.
         $phpRow = substr($html, strpos($html, '>PHP<'), 1500);
         $this->assertStringContainsString('8.4.26 → 8.4.27, critical', $phpRow);
         $this->assertMatchesRegularExpression('#>Security update</span>\s*</div>#', $phpRow);
 
-        $both = $audit;
-        $both['laravel']['security_update_available'] = true;
-        $this->assertStringContainsString('Security updates are available for Laravel and PHP. The PHP update is rated critical.', (new SentinelReport($both))->render());
-
-        // Medium and low keep the plain sentence; the row still says which.
         $medium = $audit;
         $medium['php']['security_severity'] = 'MEDIUM';
-        $mediumHtml = (new SentinelReport($medium))->render();
-        $this->assertStringContainsString('</strong> A security update is available for PHP.</div>', $mediumHtml);
-        $this->assertStringContainsString('8.4.26 → 8.4.27, medium', $mediumHtml);
+        $this->assertStringContainsString('8.4.26 → 8.4.27, medium', (new SentinelReport($medium))->render());
 
-        // A distro build may already have the fix, so no red flag or opening line.
+        // A distro build may already have the fix, so no red flag.
         $distro = $audit;
         $distro['php']['security_update_available']  = false;
         $distro['php']['security_backport_possible'] = true;
         $distroHtml = (new SentinelReport($distro))->render();
-        $this->assertStringNotContainsString('available for PHP', $distroHtml);
-        $this->assertStringNotContainsString('needs attention', $distroHtml);
         $distroRow = substr($distroHtml, strpos($distroHtml, '>PHP<'), 1500);
         $this->assertStringContainsString('>Check with host</span>', $distroRow);
+        $this->assertStringNotContainsString('>Security update</span>', $distroRow);
         $this->assertStringContainsString('your host may have backported this fix; check with them', $distroRow);
     }
 

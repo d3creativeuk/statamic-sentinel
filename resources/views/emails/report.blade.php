@@ -176,128 +176,6 @@
         ['kind' => 'eco',      'label' => 'Composer', 'description' => 'Third-party PHP packages your site uses',       'data' => $composer],
         ['kind' => 'eco',      'label' => 'npm',      'description' => 'Third-party JavaScript packages your site uses', 'data' => $npm],
     ];
-
-    $totalVulns    = ($composer['total_vulns']        ?? 0) + ($npm['total_vulns']        ?? 0)
-                   + ($composer['outdated']['vendor_security_updates_total'] ?? 0)
-                   + ($npm['outdated']['vendor_security_updates_total']      ?? 0);
-    $totalOutdated = ($composer['outdated']['total']  ?? 0) + ($npm['outdated']['total']  ?? 0);
-
-    $platformEol = in_array($statamic['status'] ?? '', ['eol'])
-                || in_array($laravel['status']  ?? '', ['eol'])
-                || in_array($php['status']      ?? '', ['eol']);
-
-    $securityUpdate = ($statamic['security_update_available'] ?? false)
-                   || ($laravel['security_update_available']  ?? false)
-                   || ($php['security_update_available']      ?? false);
-
-    // An invalid licence is a real operational problem (raise the red banner);
-    // a renewal-due licence is a heads-up handled at the amber tier below.
-    $licenseInvalid = ! empty($license['supported']) && ($license['status'] ?? '') === 'invalid';
-    $licenseRenewal = ! empty($license['supported']) && ($license['status'] ?? '') === 'renewal';
-
-    $needsAttention = $totalVulns > 0 || $platformEol || $securityUpdate || $licenseInvalid;
-
-    // Mirror the row-level "Major" pill at the banner: any platform
-    // a full major behind earns its own tier between needs-attention (red)
-    // and routine updates (blue).
-    $platformMajorBehind = false;
-    foreach ([['Statamic', $statamic], ['Laravel', $laravel], ['PHP', $php]] as [$_name, $_p]) {
-        $_current = $_p['current'] ?? $_p['version'] ?? null;
-        $_latest  = $_p['latest']  ?? null;
-        if ($_latest && $_current && version_compare($_current, $_latest, '<') && $isMajorBehind($_current, $_latest, $_name)) {
-            $platformMajorBehind = true;
-            break;
-        }
-    }
-
-    $introDetail = null;
-    // Whether the summary below is worth saying alongside the greeting:
-    // anything other than routine updates or all clear.
-    $introUrgent = true;
-    if ($needsAttention) {
-        // Say exactly what needs attention: a security fix in particular
-        // must always be named in the opening, never left to the rows.
-        $_names = fn (array $list) => count($list) > 1
-            ? implode(', ', array_slice($list, 0, -1)) . ' and ' . end($list)
-            : ($list[0] ?? '');
-        $_parts = [];
-        $_secure = array_keys(array_filter(['Statamic' => $statamic['security_update_available'] ?? false, 'Laravel' => $laravel['security_update_available'] ?? false, 'PHP' => $php['security_update_available'] ?? false]));
-        // PHP's advisories carry a severity; only critical and high are named here.
-        $_phpSeverity = in_array('PHP', $_secure, true) && in_array($php['security_severity'] ?? null, ['CRITICAL', 'HIGH'], true) ? strtolower($php['security_severity']) : null;
-        if ($_secure === ['PHP'] && $_phpSeverity) {
-            $_parts[] = 'A ' . $_phpSeverity . ' security update is available for PHP.';
-        } elseif ($_secure) {
-            $_parts[] = (count($_secure) > 1 ? 'Security updates are' : 'A security update is') . ' available for ' . $_names($_secure) . '.';
-            if ($_phpSeverity) {
-                $_parts[] = 'The PHP update is rated ' . $_phpSeverity . '.';
-            }
-        }
-        if ($totalVulns > 0) {
-            $_parts[] = $totalVulns . ' known ' . \Illuminate\Support\Str::plural('vulnerability', $totalVulns) . ' ' . ($totalVulns === 1 ? 'was' : 'were') . ' found in your packages.';
-        }
-        $_eol = [];
-        foreach (['Statamic' => $statamic, 'Laravel' => $laravel, 'PHP' => $php] as $_name => $_p) {
-            if (($_p['status'] ?? null) === 'eol') {
-                // The branch that's ended: PHP's are X.Y, the others' the major.
-                $_v = explode('.', (string) ($_p['current'] ?? $_p['version'] ?? ''));
-                $_eol[] = trim($_name . ' ' . ($_name === 'PHP' ? implode('.', array_slice($_v, 0, 2)) : ($_v[0] ?? '')));
-            }
-        }
-        if ($_eol) {
-            $_parts[] = $_names($_eol) . ' ' . (count($_eol) > 1 ? 'have' : 'has') . ' reached end of life.';
-        }
-        if ($licenseInvalid) {
-            $_parts[] = 'Your Statamic licence is not valid.';
-        }
-        $intro        = 'Your Statamic website needs attention.';
-        $introDetail  = implode(' ', $_parts) ?: 'Security or platform issues were found.';
-    } elseif ($licenseRenewal) {
-        $intro        = 'Your Statamic licence is due for renewal.';
-        $introDetail  = 'The licence no longer covers your installed version.';
-    } elseif ($platformMajorBehind) {
-        $intro        = 'One or more platforms are a major version behind.';
-    } elseif (! empty($composer['outdated']['error']) || ! empty($npm['outdated']['error'])) {
-        $intro        = "Sentinel couldn't finish checking for updates.";
-        $introDetail  = 'A package registry did not respond, so some updates may not be listed.';
-    } elseif ($totalOutdated > 0) {
-        $intro        = 'Your Statamic website is in good health, routine updates available.';
-        $introUrgent  = false;
-    } else {
-        $intro        = 'Your Statamic website is fully up to date and in good health.';
-        $introUrgent  = false;
-    }
-
-    // The banner reads like the opening of an email about the Statamic
-    // install. The accent colour above still reflects the overall state; the
-    // rows below carry the detail. Falls back to the summary line when the
-    // audit has no Statamic version, or is out of date without a
-    // releases-behind count (scans from before that existed).
-    $statamicCurrent = $statamic['current'] ?? null;
-    $statamicLatest  = $statamic['latest']  ?? null;
-    $statamicBehind  = (int) ($statamic['releases_behind'] ?? 0);
-    $introMessage    = null;
-
-    if ($statamicCurrent && $statamicLatest && version_compare($statamicCurrent, $statamicLatest, '<')) {
-        if ($statamicBehind > 0) {
-            // Patch releases are bug fixes: say so, and that they can wait,
-            // unless one of them is a security fix. The tier matches the
-            // row's pill, but only where it describes every release in the
-            // gap: all of them for a patch, the one release otherwise
-            // (5 behind a minor update can include patches).
-            $statamicTier  = $updateTier($statamicCurrent, $statamicLatest, 'Statamic');
-            $statamicPatch = $statamicTier === 'patch';
-            $introMessage = 'Your website is running Statamic ' . $statamicCurrent . '. '
-                . 'The latest version is ' . $statamicLatest . '. '
-                . "That's " . $statamicBehind . ' ' . ($statamicPatch || $statamicBehind === 1 ? $statamicTier . ' ' : '') . \Illuminate\Support\Str::plural('version', $statamicBehind) . ' behind'
-                . (! empty($statamic['security_update_available'])
-                    ? ($statamicBehind === 1 ? ', and it includes a security fix.' : ', including a security fix.')
-                    : ($statamicPatch ? ', not urgent.' : '.'));
-        }
-    } elseif ($statamicCurrent && $statamicLatest) {
-        // Only when the latest version is known: an unreachable registry
-        // leaves it null, which isn't the same as being up to date.
-        $introMessage = 'Your website is running Statamic ' . $statamicCurrent . ', the latest version.';
-    }
 @endphp
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1f5f9;">
@@ -315,22 +193,8 @@
 
     <div style="padding:28px 32px;">
 
-        {{-- Opening message: plain text, matching the Plan Summary intro --}}
-        <div style="margin-bottom:24px;">
-            {{-- The greeting is only about Statamic, so anything urgent
-                 elsewhere (vulnerabilities, end of life, licence) follows it in
-                 its own paragraph rather than being hidden behind an all-clear.
-                 Without a greeting the summary stands alone. --}}
-            @if ($introMessage)
-                <div style="font-size:15px; font-weight:400; color:#0f172a; line-height:1.55;">{{ $introMessage }}</div>
-            @endif
-            @if (! $introMessage || $introUrgent)
-                <div style="font-size:15px; font-weight:400; color:#0f172a; line-height:1.55; {{ $introMessage ? 'margin-top:12px;' : '' }}"><strong style="font-weight:600;">{{ $intro }}</strong>@if ($introDetail) {{ $introDetail }}@endif</div>
-            @endif
-
-            {{-- Context for the rows below, for readers who don't know why a site has several versions. --}}
-            <div style="font-size:13px; font-weight:400; color:#475569; line-height:1.55; margin-top:12px;"><strong style="font-weight:600; color:#0f172a;">Did you know?</strong> Your website isn't a single piece of software. Statamic runs on Laravel, which runs on PHP, and it also uses dozens of smaller packages for things like forms, images and search. Each receives its own updates and security fixes.</div>
-        </div>
+        {{-- Context for the rows below, for readers who don't know why a site has several versions. --}}
+        <div style="font-size:13px; font-weight:400; color:#475569; line-height:1.55; margin-bottom:24px;"><strong style="font-weight:600; color:#0f172a;">Did you know?</strong> Your website isn't a single piece of software. Statamic runs on Laravel, which runs on PHP, and it also uses dozens of smaller packages for things like forms, images and search. Each receives its own updates and security fixes.</div>
 
         {{-- Always-visible rows: Statamic / Laravel / PHP / Composer / npm --}}
         @foreach ($rows as $row)
