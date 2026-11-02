@@ -27,6 +27,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   The latest version is 6.39.0." and "Your Statamic website needs attention." repeated what the
   rows below already show, so the report now starts with its "Did you know?" paragraph and the
   rows.
+- **The update report's opening says what was updated.** Under "Your Statamic website has been
+  updated." it now reads, for example, "50 npm packages (1 major, 7 minor, 42 patch) and 20
+  Composer packages (1 major, 5 minor, 14 patch) updated since the last report, including Statamic
+  6.35.0 → 6.36.0."
 
 ## [3.0.0] - 2026-10-09
 

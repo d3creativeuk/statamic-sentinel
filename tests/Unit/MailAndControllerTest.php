@@ -70,6 +70,40 @@ class MailAndControllerTest extends TestCase
     }
 
     /**
+     * The opening said only "Your Statamic website has been updated." It now
+     * says how many packages moved, by how much, and which platforms.
+     */
+    public function test_the_update_report_opening_counts_updates_by_tier(): void
+    {
+        $this->app['view']->addNamespace('statamic-sentinel', __DIR__ . '/../../resources/views');
+
+        $before = ['recorded_at' => '2026-10-01T09:00:00+00:00', 'statamic' => '6.35.0', 'laravel' => '13.34.0',
+            'composer_packages' => ['statamic/cms' => '6.35.0', 'laravel/framework' => '13.34.0', 'acme/big' => '1.4.0', 'acme/branch' => 'dev-main', 'acme/gone' => '1.0.0'],
+            'npm_packages'      => ['vite' => 'v8.3.4', 'axios' => '1.20.0', 'alpinejs' => '3.17.4', 'tailwindcss' => '3.4.0']];
+        $after  = ['recorded_at' => '2026-11-01T09:00:00+00:00', 'statamic' => '6.36.0', 'laravel' => '13.37.0',
+            'composer_packages' => ['statamic/cms' => '6.36.0', 'laravel/framework' => '13.37.0', 'acme/big' => '2.0.0', 'acme/branch' => 'dev-main#abc', 'acme/new' => '1.0.0'],
+            'npm_packages'      => ['vite' => 'v8.3.5', 'axios' => '1.21.0', 'alpinejs' => '3.17.5', 'tailwindcss' => '4.0.0']];
+
+        $html = (string) view('statamic-sentinel::emails.update-report', [
+            'report' => UpdateReportBuilder::build($after, $before), 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update',
+        ]);
+
+        // Added and removed packages aren't updates; a branch install has no tier.
+        $this->assertStringContainsString('4 npm packages (1 major, 1 minor, 2 patch) and 4 Composer packages (1 major, 2 minor) updated since the last report, including Statamic 6.35.0 → 6.36.0 and Laravel 13.34.0 → 13.37.0.', $html);
+
+        $npmOnly = UpdateReportBuilder::build(
+            ['npm_packages' => ['vite' => '8.3.5']] + $before,
+            ['npm_packages' => ['vite' => '8.3.4']] + $before
+        );
+        $html = (string) view('statamic-sentinel::emails.update-report', ['report' => $npmOnly, 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update']);
+        $this->assertStringContainsString('1 npm package (1 patch) updated since the last report.</div>', $html);
+
+        $none = UpdateReportBuilder::build($before, $before);
+        $html = (string) view('statamic-sentinel::emails.update-report', ['report' => $none, 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update']);
+        $this->assertStringNotContainsString('updated since the last report', $html);
+    }
+
+    /**
      * Updating PHP past a php-src advisory's fix is a security fix, not a
      * routine update, and the report says so.
      */
