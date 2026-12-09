@@ -14,6 +14,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   PHP rows show "· 30 behind" after the version, as the utility does beside the label. The update
   report takes the count from the current scan when it's sent, and only for the version the row
   ends at.
+- **PHP's "behind" count is patches on its own branch.** 8.5.12 with 8.5.13 and 8.6.0 out read
+  "2 behind"; it now reads "1 behind", and a fully patched 8.5.13 shows no count beside "Up to
+  date". A newer branch is a separate upgrade, already called a major update. Audits stored
+  before this release recount without a new scan.
 - **The status report gives the update size in words beside a status pill.** A "Major" pill next
   to "Security only" or "Up to date" read as a second status. After a status pill the row now
   reads "major update available"; with no status pill the "Major", "Minor" or "Patch" pill stays.

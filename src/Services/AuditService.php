@@ -1788,61 +1788,32 @@ class AuditService
     }
 
     /**
-     * Best-effort count of PHP releases the installed version is behind the
-     * newest. endoflife.date gives only each branch's latest patch (no full
-     * release list), so we derive counts from patch numbers: the remaining
-     * patches in the installed branch, plus every release (`latest patch + 1`,
-     * since patches start at .0) in each newer branch up to the latest. Exact
-     * for the common same-branch case (8.5.5 -> 8.5.7 = 2), approximate across
-     * branches. Skips future/unreleased branches like latestStablePhpVersion().
+     * How many patches the installed PHP is behind on its own X.Y branch
+     * (8.5.12 with 8.5.13 out = 1). Newer branches don't count: each is a
+     * separate upgrade the reports already call a major update, and counting
+     * them had a fully patched 8.5.13 read "1 behind" beside "Up to date".
+     * Exact, since endoflife.date gives each branch's latest patch.
      */
     protected function phpReleasesBehind(?array $branches, string $current): int
     {
         if (! $branches) return 0;
 
-        $current  = ltrim($current, 'v');
-        $curParts = explode('.', $current);
+        $curParts = explode('.', ltrim($current, 'v'));
         if (count($curParts) < 3) return 0;
 
         $curMinor = $curParts[0] . '.' . $curParts[1];
-        $curPatch = (int) $curParts[2];
-
-        $latest = $this->latestStablePhpVersion($branches);
-        if (! $latest) return 0;
-
-        $today  = now();
-        $behind = 0;
 
         foreach ($branches as $branch) {
-            $cycle   = $branch['cycle']  ?? null;   // e.g. "8.5"
-            $bLatest = $branch['latest'] ?? null;   // e.g. "8.5.7"
+            $bLatest = $branch['latest'] ?? null;   // e.g. "8.5.13"
 
-            if (! $cycle || ! $bLatest || ! preg_match(self::STABLE_VERSION_PATTERN, $bLatest)) {
+            if (($branch['cycle'] ?? null) !== $curMinor || ! is_string($bLatest) || ! preg_match(self::STABLE_VERSION_PATTERN, $bLatest)) {
                 continue;
             }
 
-            if (! empty($branch['releaseDate'])) {
-                try {
-                    if (\Carbon\Carbon::parse($branch['releaseDate'])->gt($today)) continue;
-                } catch (\Throwable $e) {
-                    // Bad date - fall through and consider the branch.
-                }
-            }
-
-            // Only branches from the installed one up to the latest count.
-            if (version_compare($cycle . '.0', $curMinor . '.0', '<')) continue;
-            if (version_compare($bLatest, $latest, '>')) continue;
-
-            $bLatestPatch = (int) explode('.', $bLatest)[2];
-
-            if ($cycle === $curMinor) {
-                $behind += max(0, $bLatestPatch - $curPatch);
-            } else {
-                $behind += $bLatestPatch + 1;
-            }
+            return max(0, (int) explode('.', $bLatest)[2] - (int) $curParts[2]);
         }
 
-        return $behind;
+        return 0;
     }
 
     /**

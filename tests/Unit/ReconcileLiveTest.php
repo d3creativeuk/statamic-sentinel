@@ -101,6 +101,27 @@ class ReconcileLiveTest extends TestCase
         $this->assertSame(1, $result['releases_behind']);
     }
 
+    /**
+     * PHP counts patches behind on its own branch only; a newer branch is a
+     * major update, not "behind".
+     */
+    public function test_php_behind_counts_only_its_own_branch(): void
+    {
+        Carbon::setTestNow('2026-12-09');
+
+        $branches = [
+            ['cycle' => '8.6', 'latest' => '8.6.0', 'support' => '2028-12-31', 'eol' => '2029-12-31', 'releaseDate' => '2026-11-20'],
+            ['cycle' => '8.5', 'latest' => '8.5.13', 'support' => '2027-12-31', 'eol' => '2028-12-31', 'releaseDate' => '2025-11-20'],
+            ['cycle' => '8.1', 'latest' => '8.1.34', 'support' => '2023-11-25', 'eol' => '2025-12-31', 'releaseDate' => '2021-11-25'],
+        ];
+        $cached = ['version' => '8.5.13', 'latest' => '8.6.0', 'status' => 'active', 'label' => 'Active Support', 'branches' => $branches];
+
+        $this->assertSame(1, $this->invokeProtected('reconcilePhpAgainstLive', $cached, '8.5.12')['releases_behind']);
+        $this->assertSame(0, $this->invokeProtected('reconcilePhpAgainstLive', $cached, '8.5.13')['releases_behind']);
+        $this->assertSame(0, $this->invokeProtected('reconcilePhpAgainstLive', $cached, '8.1.34')['releases_behind']);
+        $this->assertSame(4, $this->invokeProtected('reconcilePhpAgainstLive', $cached, '8.1.30')['releases_behind']);
+    }
+
     public function test_php_status_is_recomputed_from_stored_branches(): void
     {
         Carbon::setTestNow('2026-09-16');
