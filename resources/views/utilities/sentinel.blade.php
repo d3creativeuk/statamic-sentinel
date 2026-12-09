@@ -253,9 +253,10 @@
                 $isEol    = $card['status'] === 'eol';
                 // Only alert states (security / EOL) keep the red pill; a plain
                 // outdated or up-to-date version renders as bare coloured text.
-                // PHP on its branch's last patch is up to date, so green.
+                // PHP on its branch's last patch is up to date, so green; amber
+                // while only security fixes remain.
                 $isAlert    = $card['security'] || $isEol;
-                $pillColour = $isAlert ? '#dc2626' : ($outdated && empty($card['patched']) ? '#0f172a' : '#047857');
+                $pillColour = $isAlert ? '#dc2626' : ($card['status'] === 'security' ? '#b45309' : ($outdated && empty($card['patched']) ? '#0f172a' : '#047857'));
                 $pillChrome = $isAlert ? 'padding:1px 7px; border-radius:4px; background:#fff; border:1px solid ' . $pillColour . ';' : '';
                 $behind     = (int) ($card['behind'] ?? 0);
             @endphp

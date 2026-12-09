@@ -50,6 +50,22 @@ class VersionLabelTest extends TestCase
         $this->assertSame('8.5.11 → 8.5.12 (security update)', VersionLabel::text('8.5.11', '8.5.12', 'active', true, null, 'UNKNOWN'));
     }
 
+    public function test_a_version_on_security_fixes_only_says_until_when(): void
+    {
+        $this->assertSame('12.40.0 → 13.46.0 (security fixes until Feb 2027)', VersionLabel::text('12.40.0', '13.46.0', 'security', false, '2027-02-01'));
+        $this->assertSame('12.40.0 → 13.46.0 (security fixes only)', VersionLabel::text('12.40.0', '13.46.0', 'security'));
+        $this->assertSame('8.3.30 → 8.6.0 (up to date on 8.3, security fixes until Dec 2027)', VersionLabel::text('8.3.30', '8.6.0', 'security', false, '2027-12-31', null, true));
+    }
+
+    public function test_the_widget_prefixes_eol(): void
+    {
+        $this->assertSame('EOL 8.1.34 → 8.6.0', VersionLabel::widget('8.1.34', '8.6.0', 'eol', '2025-12-31'));
+        $this->assertSame('EOL Feb 2027 · 12.40.0 → 13.46.0', VersionLabel::widget('12.40.0', '13.46.0', 'security', '2027-02-01'));
+        // Without a stored date there's nothing to say when.
+        $this->assertSame('12.40.0 → 13.46.0', VersionLabel::widget('12.40.0', '13.46.0', 'security'));
+        $this->assertSame('13.46.0', VersionLabel::widget('13.46.0', '13.46.0', 'active'));
+    }
+
     public function test_php_on_its_branchs_last_patch_says_so(): void
     {
         $this->assertSame('8.5.13 → 8.6.0 (up to date on 8.5)', VersionLabel::text('8.5.13', '8.6.0', 'active', false, null, null, true));

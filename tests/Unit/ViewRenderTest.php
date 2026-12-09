@@ -189,8 +189,9 @@ class ViewRenderTest extends TestCase
     {
         $html = (string) view('statamic-sentinel::widgets.sentinel', ['audit' => $this->audit()]);
 
-        // Version numbers only; the utility and report explain end of life.
-        $this->assertMatchesRegularExpression('#>\s*8\.0\.30 → 8\.5\.7\s*</span>#u', $html);
+        // Version numbers with a short EOL prefix; the utility and report
+        // explain end of life.
+        $this->assertMatchesRegularExpression('#>\s*EOL 8\.0\.30 → 8\.5\.7\s*</span>#u', $html);
         $this->assertStringNotContainsString('security fixes ended', $html);
         $this->assertStringContainsString('>3</span>', $html);
     }

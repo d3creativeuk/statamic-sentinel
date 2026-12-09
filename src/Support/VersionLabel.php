@@ -3,9 +3,8 @@
 namespace D3Creative\Sentinel\Support;
 
 /**
- * Text for a Statamic / Laravel / PHP version row, shared by the widget and
- * the utility so the two can't drift. The widget passes no status, so it
- * shows the version numbers alone.
+ * Text for a Statamic / Laravel / PHP version row: text() for the utility,
+ * widget() for the dashboard widget's shorter pill.
  *
  * End of life is shown alongside an available update rather than instead of
  * it. PHP's `latest` is the newest release across all branches, so an EOL
@@ -32,14 +31,36 @@ class VersionLabel
             $notes[]  = "{$severity}security update";
         }
 
-        if ($status === 'eol') {
-            $ended   = self::month($securityEnds);
-            $notes[] = $ended ? "security fixes ended {$ended}" : 'no security fixes';
-        } elseif ($branchPatched && $outdated) {
+        if ($branchPatched && $outdated && $status !== 'eol') {
             $notes[] = 'up to date on ' . PhpBranch::cycle($version);
         }
 
+        $ends = self::month($securityEnds);
+        if ($status === 'eol') {
+            $notes[] = $ends ? "security fixes ended {$ends}" : 'no security fixes';
+        } elseif ($status === 'security') {
+            $notes[] = $ends ? "security fixes until {$ends}" : 'security fixes only';
+        }
+
         return $notes ? $text . ' (' . implode(', ', $notes) . ')' : $text;
+    }
+
+    /**
+     * The widget's pill: version numbers, prefixed "EOL" once security fixes
+     * have ended, or "EOL Feb 2027" while only security fixes remain. The
+     * utility and status report spell out what it means.
+     */
+    public static function widget(string $version, ?string $latest, ?string $status, ?string $securityEnds = null): string
+    {
+        $outdated = ! empty($latest) && version_compare($version, $latest, '<');
+        $text     = $outdated ? "{$version} → {$latest}" : $version;
+        $ends     = self::month($securityEnds);
+
+        if ($status === 'eol') {
+            return "EOL {$text}";
+        }
+
+        return $status === 'security' && $ends ? "EOL {$ends} · {$text}" : $text;
     }
 
     /**

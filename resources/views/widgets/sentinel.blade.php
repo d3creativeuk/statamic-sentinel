@@ -70,21 +70,23 @@
     {{-- Version list: Statamic / Laravel / PHP --}}
     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; margin-bottom:8px;">
         @foreach ([
-            ['label' => 'Statamic', 'version' => $statamic['current'], 'latest' => $statamic['latest'] ?? null, 'status' => $statamic['status'], 'security' => $statamic['security_update_available'] ?? false],
-            ['label' => 'Laravel',  'version' => $laravel['version'],  'latest' => $laravel['latest']  ?? null, 'status' => $laravel['status'],  'security' => $laravel['security_update_available']  ?? false],
-            ['label' => 'PHP',      'version' => $php['version'],      'latest' => $php['latest']      ?? null, 'status' => $php['status'],      'security' => $php['security_update_available']      ?? false],
+            ['label' => 'Statamic', 'version' => $statamic['current'], 'latest' => $statamic['latest'] ?? null, 'status' => $statamic['status'], 'security' => $statamic['security_update_available'] ?? false, 'security_ends' => $statamic['security_ends'] ?? null],
+            ['label' => 'Laravel',  'version' => $laravel['version'],  'latest' => $laravel['latest']  ?? null, 'status' => $laravel['status'],  'security' => $laravel['security_update_available']  ?? false, 'security_ends' => $laravel['security_ends'] ?? null],
+            ['label' => 'PHP',      'version' => $php['version'],      'latest' => $php['latest']      ?? null, 'status' => $php['status'],      'security' => $php['security_update_available']      ?? false, 'security_ends' => $php['security_ends'] ?? null],
         ] as $card)
             @php
                 $outdated   = ! empty($card['latest']) && version_compare($card['version'], $card['latest'], '<');
                 $isEol      = $card['status'] === 'eol';
-                $pillColour = ($card['security'] || $isEol) ? '#dc2626' : ($outdated ? '#1d4ed8' : '#047857');
+                // Red for a security update or end of life, amber while only
+                // security fixes remain, blue for an update, green when current.
+                $pillColour = ($card['security'] || $isEol) ? '#dc2626' : ($card['status'] === 'security' ? '#b45309' : ($outdated ? '#1d4ed8' : '#047857'));
             @endphp
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 12px; {{ ! $loop->last ? 'border-bottom:1px solid #e2e8f0;' : '' }}">
                 <span style="font-size:11px; font-weight:600; color:#0f172a;">{{ $card['label'] }}</span>
                 <span style="display:inline-flex; align-items:center; font-size:10px; font-weight:500; padding:1px 7px; border-radius:4px; color:{{ $pillColour }}; background:#fff; border:1px solid {{ $pillColour }}; flex-shrink:0; font-variant-numeric:tabular-nums;">
-                    {{-- Version numbers only: the pill colour flags end of life, and
-                         the utility and status report say what it means. --}}
-                    {{ \D3Creative\Sentinel\Support\VersionLabel::text((string) $card['version'], $card['latest'], null) }}
+                    {{-- Version numbers with a short "EOL" prefix; the utility and
+                         status report say what it means. --}}
+                    {{ \D3Creative\Sentinel\Support\VersionLabel::widget((string) $card['version'], $card['latest'], $card['status'] ?? null, $card['security_ends']) }}
                 </span>
             </div>
         @endforeach
