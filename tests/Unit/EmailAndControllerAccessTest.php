@@ -155,10 +155,15 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringNotContainsString('ajor', $behindRow);
 
         // Nor is an end-of-life branch, whose last patch fixes nothing new.
-        $patched['php'] = array_merge($patched['php'], ['version' => '8.1.34', 'status' => 'eol', 'branches' => [['cycle' => '8.1', 'latest' => '8.1.34', 'support' => '2023-11-25', 'eol' => '2025-12-31']]]);
+        // It says when its security fixes ended, not "End of life".
+        $patched['php'] = array_merge($patched['php'], ['version' => '8.1.34', 'status' => 'eol', 'security_ends' => '2025-12-31', 'branches' => [['cycle' => '8.1', 'latest' => '8.1.34', 'support' => '2023-11-25', 'eol' => '2025-12-31']]]);
         $eolRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
         $this->assertStringNotContainsString('>Up to date</span>', $eolRow);
-        $this->assertStringContainsString('>End of life</span>', $eolRow);
+        $this->assertMatchesRegularExpression('#background:\#dc2626;">Security fixes ended Dec 2025</span>\s*<span[^>]*>major update available</span>#', $eolRow);
+        $this->assertStringNotContainsString('End of life', $eolRow);
+
+        unset($patched['php']['security_ends']);
+        $this->assertStringContainsString('>No security fixes</span>', (new SentinelReport($patched))->render());
 
         // A branch on security fixes only says until when, with the tier in
         // words beside it rather than a second pill.

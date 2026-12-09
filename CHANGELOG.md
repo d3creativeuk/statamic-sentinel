@@ -17,6 +17,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   security fixes now reads "Security fixes until Feb 2027", from PHP's published lifecycle or
   Laravel's yearly release cadence. Audits from before this release read "Security fixes only"
   until the next scan.
+- **"End of life" says when security fixes ended.** The status report's red pill now reads
+  "Security fixes ended Dec 2025", and the widget and utility show "8.1.34 → 8.6.0 (security fixes
+  ended Dec 2025)" instead of "(EOL)", which clients didn't understand. Without a stored date it
+  reads "No security fixes".
 
 ### Fixed
 

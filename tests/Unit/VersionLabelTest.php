@@ -14,7 +14,16 @@ class VersionLabelTest extends TestCase
 {
     public function test_an_eol_version_with_an_update_shows_both(): void
     {
-        $this->assertSame('8.0.30 → 8.5.7 (EOL)', VersionLabel::text('8.0.30', '8.5.7', 'eol'));
+        $this->assertSame('8.0.30 → 8.5.7 (security fixes ended Nov 2023)', VersionLabel::text('8.0.30', '8.5.7', 'eol', false, '2023-11-26'));
+    }
+
+    /**
+     * Audits cached before `security_ends` was stored have no date.
+     */
+    public function test_eol_without_a_stored_date_still_says_what_it_means(): void
+    {
+        $this->assertSame('8.0.30 → 8.5.7 (no security fixes)', VersionLabel::text('8.0.30', '8.5.7', 'eol'));
+        $this->assertSame('8.0.30 → 8.5.7 (no security fixes)', VersionLabel::text('8.0.30', '8.5.7', 'eol', false, 'not a date'));
     }
 
     public function test_the_installed_version_is_always_shown(): void
@@ -26,12 +35,12 @@ class VersionLabelTest extends TestCase
 
     public function test_eol_without_an_update(): void
     {
-        $this->assertSame('11.2.0 (EOL)', VersionLabel::text('11.2.0', '11.2.0', 'eol'));
+        $this->assertSame('11.2.0 (security fixes ended Feb 2026)', VersionLabel::text('11.2.0', '11.2.0', 'eol', false, '2026-02-01'));
     }
 
     public function test_security_prefix_only_applies_when_an_update_exists(): void
     {
-        $this->assertSame('Security: 11.0.0 → 13.0.0 (EOL)', VersionLabel::text('11.0.0', '13.0.0', 'eol', true));
+        $this->assertSame('Security: 11.0.0 → 13.0.0 (no security fixes)', VersionLabel::text('11.0.0', '13.0.0', 'eol', true));
         $this->assertSame('13.0.0', VersionLabel::text('13.0.0', '13.0.0', 'active', true));
     }
 }

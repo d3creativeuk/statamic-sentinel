@@ -34,7 +34,7 @@ class ViewRenderTest extends TestCase
         $html = $this->renderUtility($this->audit());
 
         $this->assertStringContainsString('v-pre', $html);
-        $this->assertStringContainsString('8.0.30 → 8.5.7 (EOL)', $html);
+        $this->assertStringContainsString('8.0.30 → 8.5.7 (security fixes ended Nov 2023)', $html);
         $this->assertStringContainsString('3 security issues', $html);
         $this->assertStringContainsString('Vendor security release', $html);
     }
@@ -163,7 +163,7 @@ class ViewRenderTest extends TestCase
     {
         $html = (string) view('statamic-sentinel::widgets.sentinel', ['audit' => $this->audit()]);
 
-        $this->assertStringContainsString('8.0.30 → 8.5.7 (EOL)', $html);
+        $this->assertStringContainsString('8.0.30 → 8.5.7 (security fixes ended Nov 2023)', $html);
         $this->assertStringContainsString('>3</span>', $html);
     }
 
@@ -284,7 +284,7 @@ class ViewRenderTest extends TestCase
         return [
             'statamic'   => ['current' => '6.0.0', 'latest' => '6.5.0', 'is_latest' => false, 'releases_behind' => 5, 'status' => 'outdated', 'security_update_available' => false, 'security_source' => null],
             'laravel'    => ['version' => '13.0.0', 'latest' => '13.5.0', 'is_latest' => false, 'releases_behind' => 3, 'status' => 'active', 'label' => 'Active Support', 'security_update_available' => false],
-            'php'        => ['version' => '8.0.30', 'latest' => '8.5.7', 'is_latest' => false, 'releases_behind' => 20, 'status' => 'eol', 'label' => 'End of Life'],
+            'php'        => ['version' => '8.0.30', 'latest' => '8.5.7', 'is_latest' => false, 'releases_behind' => 20, 'status' => 'eol', 'label' => 'End of Life', 'security_ends' => '2023-11-26'],
             'license'    => ['supported' => true, 'status' => 'ok'],
             'composer'   => $ecosystem(),
             'npm'        => $ecosystem([

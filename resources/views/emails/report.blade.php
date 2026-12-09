@@ -130,16 +130,14 @@
         if ($outdated && $branchLatest && version_compare($current, $branchLatest, '>=')) {
             $pills[] = ['text' => 'Up to date', 'colour' => '#047857'];
         }
-        if ($status === 'eol')          $pills[] = ['text' => 'End of life',     'colour' => '#dc2626'];
-        elseif ($status === 'security') {
-            // "Security only" left readers guessing; the date says how long
-            // the version has left. Audits from before the date was stored
-            // fall back to the plain wording.
-            try {
-                $securityEnds = ! empty($p['security_ends']) ? \Carbon\Carbon::parse($p['security_ends'])->format('M Y') : null;
-            } catch (\Throwable $e) {
-                $securityEnds = null;
-            }
+        // "End of life" and "Security only" left readers guessing; the
+        // same sentence in two tenses, with the date, says what's happening
+        // and how long it has left (or has been unpatched). Audits from
+        // before the date was stored fall back to the plain wording.
+        $securityEnds = \D3Creative\Sentinel\Support\VersionLabel::month($p['security_ends'] ?? null);
+        if ($status === 'eol') {
+            $pills[] = ['text' => $securityEnds ? 'Security fixes ended ' . $securityEnds : 'No security fixes', 'colour' => '#dc2626'];
+        } elseif ($status === 'security') {
             $pills[] = ['text' => $securityEnds ? 'Security fixes until ' . $securityEnds : 'Security fixes only', 'colour' => '#b45309'];
         }
 
