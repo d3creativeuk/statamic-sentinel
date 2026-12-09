@@ -64,18 +64,13 @@
         return ($c[1] ?? null) !== ($l[1] ?? null) ? 'minor' : 'patch';
     };
 
-    // Patch is routine (muted blue), minor a feature release (blue), major
-    // the bigger job (red). Each passes AA contrast with white text.
-    $tierPills = [
-        'patch' => ['text' => 'Patch', 'colour' => '#4f73b8'],
-        'minor' => ['text' => 'Minor', 'colour' => '#2563eb'],
-        'major' => ['text' => 'Major', 'colour' => '#dc2626'],
-    ];
-
     // Platform rows: a security update trumps everything and stands alone.
-    // Otherwise any lifecycle pill (end of life / security only) first, then
-    // the update tier with "update available" beside it.
-    $platformBadge = function (array $p, ?string $platform = null) use ($updateTier, $tierPills) {
+    // Otherwise any status pill (up to date / end of life / security only)
+    // first, then the update tier in words: "major update available". The
+    // tier is text, not a pill, so the pills stay about the version's state.
+    $updateNote = fn (string $tier, array $pills) => ($pills ? $tier : ucfirst($tier)) . ' update available';
+
+    $platformBadge = function (array $p, ?string $platform = null) use ($updateTier, $updateNote) {
         $status      = $p['status'] ?? 'unknown';
         $security    = ! empty($p['security_update_available']);
         $current     = $p['current'] ?? $p['version'] ?? null;
@@ -126,14 +121,10 @@
             // Behind on its own branch, the patch is the step to take first,
             // so point at it rather than the newer branch.
             if ($branchLatest && version_compare($current, $branchLatest, '<')) {
-                $pills[] = $tierPills['patch'];
-
-                return ['pills' => $pills, 'note' => 'update available', 'detail' => $current . ' → ' . $branchLatest];
+                return ['pills' => $pills, 'note' => $updateNote('patch', $pills), 'detail' => $current . ' → ' . $branchLatest];
             }
 
-            $pills[] = $tierPills[$updateTier($current, $latest, $platform)];
-
-            return ['pills' => $pills, 'note' => 'update available', 'detail' => $arrow];
+            return ['pills' => $pills, 'note' => $updateNote($updateTier($current, $latest, $platform), $pills), 'detail' => $arrow];
         }
 
         if ($pills) {

@@ -128,7 +128,8 @@ class EmailAndControllerAccessTest extends TestCase
         $phpAudit['php'] = ['version' => '8.4.20', 'latest' => '8.5.10', 'status' => 'active', 'label' => 'Active Support'];
         $phpRow = substr($html = (new SentinelReport($phpAudit))->render(), strpos($html, '>PHP<'), 1500);
         $this->assertStringContainsString('8.4.20 → 8.5.10', $phpRow);
-        $this->assertMatchesRegularExpression('#>Major</span>\s*<span[^>]*>update available</span>#', $phpRow);
+        $this->assertMatchesRegularExpression('#<div class="sentinel-row-meta"[^>]*>\s*<span[^>]*>Major update available</span>#', $phpRow);
+        $this->assertStringNotContainsString('>Major</span>', $phpRow);
         $this->assertStringNotContainsString('is also available', $phpRow);
         $this->assertStringNotContainsString('>Up to date</span>', $phpRow);
 
@@ -141,7 +142,7 @@ class EmailAndControllerAccessTest extends TestCase
         ]];
         $patchedRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
         $this->assertStringContainsString('8.5.13 → 8.6.0', $patchedRow);
-        $this->assertMatchesRegularExpression('#>Up to date</span>\s*<span[^>]*>Major</span>\s*<span[^>]*>update available</span>#', $patchedRow);
+        $this->assertMatchesRegularExpression('#>Up to date</span>\s*<span[^>]*>major update available</span>#', $patchedRow);
 
         // Behind on its own branch, it isn't, and the row points at that
         // branch's patch rather than the newer branch.
@@ -150,8 +151,8 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringNotContainsString('>Up to date</span>', $behindRow);
         $this->assertStringContainsString('8.5.12 → 8.5.13', $behindRow);
         $this->assertStringNotContainsString('8.6.0', $behindRow);
-        $this->assertMatchesRegularExpression('#background:\#4f73b8;">Patch</span>\s*<span[^>]*>update available</span>#', $behindRow);
-        $this->assertStringNotContainsString('>Major</span>', $behindRow);
+        $this->assertStringContainsString('>Patch update available</span>', $behindRow);
+        $this->assertStringNotContainsString('ajor', $behindRow);
 
         // Nor is an end-of-life branch, whose last patch fixes nothing new.
         $patched['php'] = array_merge($patched['php'], ['version' => '8.1.34', 'status' => 'eol', 'branches' => [['cycle' => '8.1', 'latest' => '8.1.34', 'support' => '2023-11-25', 'eol' => '2025-12-31']]]);
@@ -159,17 +160,18 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringNotContainsString('>Up to date</span>', $eolRow);
         $this->assertStringContainsString('>End of life</span>', $eolRow);
 
-        // A patch is labelled as one, in the muted blue.
+        // A patch is labelled as one.
         $patch = $this->audit();
         $patch['php'] = ['version' => '8.5.10', 'latest' => '8.5.11', 'status' => 'active', 'label' => 'Active Support'];
         $patchRow = substr($html = (new SentinelReport($patch))->render(), strpos($html, '>PHP<'), 1500);
-        $this->assertMatchesRegularExpression('#background:\#4f73b8;">Patch</span>\s*<span[^>]*>update available</span>#', $patchRow);
+        $this->assertStringContainsString('>Patch update available</span>', $patchRow);
 
-        // And a minor, in the stronger blue.
+        // And a minor.
         $minor = $this->audit();
         $minor['laravel'] = ['version' => '13.30.0', 'latest' => '13.35.0', 'status' => 'active', 'label' => 'Active Support'];
         $minorRow = substr($html = (new SentinelReport($minor))->render(), strpos($html, '>Laravel<'), 1500);
-        $this->assertMatchesRegularExpression('#background:\#2563eb;">Minor</span>\s*<span[^>]*>update available</span>#', $minorRow);
+        $this->assertStringContainsString('>Minor update available</span>', $minorRow);
+        $this->assertStringNotContainsString('class="sentinel-pill"', $minorRow);
 
         // Platform versions sit beside the title, not in front of the pills.
         $this->assertMatchesRegularExpression('/>Statamic<span[^>]*>6\.0\.0 → 6\.1\.0<\/span><\/div>/u', $rendered['status']);

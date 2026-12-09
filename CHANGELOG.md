@@ -8,6 +8,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Changed
+
+- **The status report gives the update size in words, not a pill.** "Major", "Minor" and "Patch"
+  pills sat beside the status pills ("Security only", "Up to date") and read as statuses
+  themselves. The row now reads "major update available" after any status pill, or "Minor update
+  available" on its own.
+
 ### Fixed
 
 - **A fully patched PHP no longer reads as out of date in the status report.** PHP is compared
