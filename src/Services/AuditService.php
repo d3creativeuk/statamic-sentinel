@@ -767,8 +767,9 @@ class AuditService
         $legacyEol = [6 => '2022-09-06', 7 => '2021-03-03', 8 => '2023-01-24'];
 
         if (isset($legacyEol[$major])) {
-            $eolDate = \Carbon\Carbon::parse($legacyEol[$major]);
-            $status  = now()->lt($eolDate) ? 'security' : 'eol';
+            $eolDate      = \Carbon\Carbon::parse($legacyEol[$major]);
+            $securityEnds = $eolDate;
+            $status       = now()->lt($eolDate) ? 'security' : 'eol';
         } else {
             // Approximate release date: 1 February of the corresponding year.
             // Laravel 9 -> 2022, Laravel 10 -> 2023, Laravel 11 -> 2024, etc.
@@ -792,7 +793,9 @@ class AuditService
             'eol'      => 'End of Life',
         ];
 
-        return ['status' => $status, 'label' => $labels[$status]];
+        // When security fixes stop, so the status report can say "Security
+        // fixes until Feb 2027". Approximate for L9+, like the status.
+        return ['status' => $status, 'label' => $labels[$status], 'security_ends' => $securityEnds->toDateString()];
     }
 
     /**
@@ -1751,6 +1754,7 @@ class AuditService
                         'releases_behind' => $behind,
                         'status'          => $status,
                         'label'           => $label,
+                        'security_ends'   => $securityEnds->toDateString(),
                         'branches'        => $this->compactPhpBranches($branches),
                     ];
                 }

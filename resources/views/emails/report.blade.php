@@ -64,13 +64,29 @@
         return ($c[1] ?? null) !== ($l[1] ?? null) ? 'minor' : 'patch';
     };
 
-    // Platform rows: a security update trumps everything and stands alone.
-    // Otherwise any status pill (up to date / end of life / security only)
-    // first, then the update tier in words: "major update available". The
-    // tier is text, not a pill, so the pills stay about the version's state.
-    $updateNote = fn (string $tier, array $pills) => ($pills ? $tier : ucfirst($tier)) . ' update available';
+    // Patch is routine (muted blue), minor a feature release (blue), major
+    // the bigger job (red). Each passes AA contrast with white text.
+    $tierPills = [
+        'patch' => ['text' => 'Patch', 'colour' => '#4f73b8'],
+        'minor' => ['text' => 'Minor', 'colour' => '#2563eb'],
+        'major' => ['text' => 'Major', 'colour' => '#dc2626'],
+    ];
 
-    $platformBadge = function (array $p, ?string $platform = null) use ($updateTier, $updateNote) {
+    // Platform rows: a security update trumps everything and stands alone.
+    // Otherwise any status pill (up to date / end of life / security fixes
+    // until ...) first, with the update tier in words after it ("major update
+    // available"), as a tier pill beside it would read as a second status.
+    // With no status pill, the tier pill carries the row ("Minor", "update
+    // available").
+    $updateBadge = function (string $tier, array $pills, string $detail) use ($tierPills) {
+        if ($pills) {
+            return ['pills' => $pills, 'note' => $tier . ' update available', 'detail' => $detail];
+        }
+
+        return ['pills' => [$tierPills[$tier]], 'note' => 'update available', 'detail' => $detail];
+    };
+
+    $platformBadge = function (array $p, ?string $platform = null) use ($updateTier, $updateBadge) {
         $status      = $p['status'] ?? 'unknown';
         $security    = ! empty($p['security_update_available']);
         $current     = $p['current'] ?? $p['version'] ?? null;
@@ -115,16 +131,26 @@
             $pills[] = ['text' => 'Up to date', 'colour' => '#047857'];
         }
         if ($status === 'eol')          $pills[] = ['text' => 'End of life',     'colour' => '#dc2626'];
-        elseif ($status === 'security') $pills[] = ['text' => 'Security only',   'colour' => '#b45309'];
+        elseif ($status === 'security') {
+            // "Security only" left readers guessing; the date says how long
+            // the version has left. Audits from before the date was stored
+            // fall back to the plain wording.
+            try {
+                $securityEnds = ! empty($p['security_ends']) ? \Carbon\Carbon::parse($p['security_ends'])->format('M Y') : null;
+            } catch (\Throwable $e) {
+                $securityEnds = null;
+            }
+            $pills[] = ['text' => $securityEnds ? 'Security fixes until ' . $securityEnds : 'Security fixes only', 'colour' => '#b45309'];
+        }
 
         if ($outdated) {
             // Behind on its own branch, the patch is the step to take first,
             // so point at it rather than the newer branch.
             if ($branchLatest && version_compare($current, $branchLatest, '<')) {
-                return ['pills' => $pills, 'note' => $updateNote('patch', $pills), 'detail' => $current . ' → ' . $branchLatest];
+                return $updateBadge('patch', $pills, $current . ' → ' . $branchLatest);
             }
 
-            return ['pills' => $pills, 'note' => $updateNote($updateTier($current, $latest, $platform), $pills), 'detail' => $arrow];
+            return $updateBadge($updateTier($current, $latest, $platform), $pills, $arrow);
         }
 
         if ($pills) {

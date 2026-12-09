@@ -10,10 +10,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Changed
 
-- **The status report gives the update size in words, not a pill.** "Major", "Minor" and "Patch"
-  pills sat beside the status pills ("Security only", "Up to date") and read as statuses
-  themselves. The row now reads "major update available" after any status pill, or "Minor update
-  available" on its own.
+- **The status report gives the update size in words beside a status pill.** A "Major" pill next
+  to "Security only" or "Up to date" read as a second status. After a status pill the row now
+  reads "major update available"; with no status pill the "Major", "Minor" or "Patch" pill stays.
+- **"Security only" says until when.** The pill for a PHP or Laravel version that only gets
+  security fixes now reads "Security fixes until Feb 2027", from PHP's published lifecycle or
+  Laravel's yearly release cadence. Audits from before this release read "Security fixes only"
+  until the next scan.
 
 ### Fixed
 

@@ -128,8 +128,7 @@ class EmailAndControllerAccessTest extends TestCase
         $phpAudit['php'] = ['version' => '8.4.20', 'latest' => '8.5.10', 'status' => 'active', 'label' => 'Active Support'];
         $phpRow = substr($html = (new SentinelReport($phpAudit))->render(), strpos($html, '>PHP<'), 1500);
         $this->assertStringContainsString('8.4.20 → 8.5.10', $phpRow);
-        $this->assertMatchesRegularExpression('#<div class="sentinel-row-meta"[^>]*>\s*<span[^>]*>Major update available</span>#', $phpRow);
-        $this->assertStringNotContainsString('>Major</span>', $phpRow);
+        $this->assertMatchesRegularExpression('#>Major</span>\s*<span[^>]*>update available</span>#', $phpRow);
         $this->assertStringNotContainsString('is also available', $phpRow);
         $this->assertStringNotContainsString('>Up to date</span>', $phpRow);
 
@@ -143,6 +142,7 @@ class EmailAndControllerAccessTest extends TestCase
         $patchedRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
         $this->assertStringContainsString('8.5.13 → 8.6.0', $patchedRow);
         $this->assertMatchesRegularExpression('#>Up to date</span>\s*<span[^>]*>major update available</span>#', $patchedRow);
+        $this->assertStringNotContainsString('>Major</span>', $patchedRow);
 
         // Behind on its own branch, it isn't, and the row points at that
         // branch's patch rather than the newer branch.
@@ -151,7 +151,7 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringNotContainsString('>Up to date</span>', $behindRow);
         $this->assertStringContainsString('8.5.12 → 8.5.13', $behindRow);
         $this->assertStringNotContainsString('8.6.0', $behindRow);
-        $this->assertStringContainsString('>Patch update available</span>', $behindRow);
+        $this->assertMatchesRegularExpression('#background:\#4f73b8;">Patch</span>\s*<span[^>]*>update available</span>#', $behindRow);
         $this->assertStringNotContainsString('ajor', $behindRow);
 
         // Nor is an end-of-life branch, whose last patch fixes nothing new.
@@ -160,18 +160,29 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringNotContainsString('>Up to date</span>', $eolRow);
         $this->assertStringContainsString('>End of life</span>', $eolRow);
 
-        // A patch is labelled as one.
+        // A branch on security fixes only says until when, with the tier in
+        // words beside it rather than a second pill.
+        $securityOnly = $this->audit();
+        $securityOnly['laravel'] = ['version' => '12.40.0', 'latest' => '13.46.0', 'status' => 'security', 'label' => 'Security Fixes Only', 'security_ends' => '2027-02-01'];
+        $securityRow = substr($html = (new SentinelReport($securityOnly))->render(), strpos($html, '>Laravel<'), 1500);
+        $this->assertMatchesRegularExpression('#>Security fixes until Feb 2027</span>\s*<span[^>]*>major update available</span>#', $securityRow);
+        $this->assertStringNotContainsString('>Major</span>', $securityRow);
+
+        // An audit cached before the date was stored still reads plainly.
+        unset($securityOnly['laravel']['security_ends']);
+        $this->assertStringContainsString('>Security fixes only</span>', (new SentinelReport($securityOnly))->render());
+
+        // A patch is labelled as one, in the muted blue.
         $patch = $this->audit();
         $patch['php'] = ['version' => '8.5.10', 'latest' => '8.5.11', 'status' => 'active', 'label' => 'Active Support'];
         $patchRow = substr($html = (new SentinelReport($patch))->render(), strpos($html, '>PHP<'), 1500);
-        $this->assertStringContainsString('>Patch update available</span>', $patchRow);
+        $this->assertMatchesRegularExpression('#background:\#4f73b8;">Patch</span>\s*<span[^>]*>update available</span>#', $patchRow);
 
-        // And a minor.
+        // And a minor, in the stronger blue.
         $minor = $this->audit();
         $minor['laravel'] = ['version' => '13.30.0', 'latest' => '13.35.0', 'status' => 'active', 'label' => 'Active Support'];
         $minorRow = substr($html = (new SentinelReport($minor))->render(), strpos($html, '>Laravel<'), 1500);
-        $this->assertStringContainsString('>Minor update available</span>', $minorRow);
-        $this->assertStringNotContainsString('class="sentinel-pill"', $minorRow);
+        $this->assertMatchesRegularExpression('#background:\#2563eb;">Minor</span>\s*<span[^>]*>update available</span>#', $minorRow);
 
         // Platform versions sit beside the title, not in front of the pills.
         $this->assertMatchesRegularExpression('/>Statamic<span[^>]*>6\.0\.0 → 6\.1\.0<\/span><\/div>/u', $rendered['status']);

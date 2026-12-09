@@ -95,6 +95,8 @@ class ReconcileLiveTest extends TestCase
 
         $this->assertSame('active', $result['status']);
         $this->assertSame('Active Support', $result['label']);
+        // Laravel 13 ships ~Feb 2026, so security fixes run to ~Feb 2028.
+        $this->assertSame('2028-02-01', $result['security_ends']);
         $this->assertFalse($result['security_update_available']);
         $this->assertSame(1, $result['releases_behind']);
     }
@@ -115,6 +117,7 @@ class ReconcileLiveTest extends TestCase
         $this->assertSame('active', $result['status']);
         $this->assertSame(2, $result['releases_behind']);
         $this->assertFalse($result['is_latest']);
+        $this->assertSame('2029-12-31', $result['security_ends']);
     }
 
     /**
