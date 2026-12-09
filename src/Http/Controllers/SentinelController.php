@@ -322,7 +322,7 @@ class SentinelController extends Controller
         }
 
         return $this->previewResponse(view('statamic-sentinel::emails.update-report', [
-            'report'    => $report,
+            'report'    => UpdateReportBuilder::withBehind($report, (new AuditService())->cached()),
             'notes'     => app(PackageNoteService::class)->all(),
             'host'      => ReportHosts::label(),
             'hosts'     => ReportHosts::all(),

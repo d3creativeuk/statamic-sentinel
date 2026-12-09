@@ -189,8 +189,19 @@ class EmailAndControllerAccessTest extends TestCase
         $minorRow = substr($html = (new SentinelReport($minor))->render(), strpos($html, '>Laravel<'), 1500);
         $this->assertMatchesRegularExpression('#background:\#2563eb;">Minor</span>\s*<span[^>]*>update available</span>#', $minorRow);
 
-        // Platform versions sit beside the title, not in front of the pills.
-        $this->assertMatchesRegularExpression('/>Statamic<span[^>]*>6\.0\.0 → 6\.1\.0<\/span><\/div>/u', $rendered['status']);
+        // Platform versions sit beside the title, not in front of the pills,
+        // with how many releases behind it is after them.
+        $this->assertMatchesRegularExpression('/>Statamic<span[^>]*>6\.0\.0 → 6\.1\.0<\/span>\s*<span[^>]*>· 1 behind<\/span><\/div>/u', $rendered['status']);
+        // None when it's current.
+        $this->assertDoesNotMatchRegularExpression('/>Laravel<span[^>]*>[^<]*<\/span><span[^>]*>·/u', $rendered['status']);
+
+        // The update report takes the count from the current audit, and only
+        // for the version the row ends at.
+        $audit = ['statamic' => ['current' => '6.1.0', 'releases_behind' => 4], 'laravel' => ['version' => '13.0.0', 'releases_behind' => 0], 'php' => ['version' => '8.4.1', 'releases_behind' => 9]];
+        $behindHtml = (new SentinelUpdateReport(UpdateReportBuilder::withBehind($update, $audit)))->render();
+        $this->assertMatchesRegularExpression('#>6\.1\.0</strong></span><span[^>]*>· 4 behind</span></div>#u', $behindHtml);
+        $this->assertStringNotContainsString('9 behind', $behindHtml);
+        $this->assertStringNotContainsString('behind', $rendered['update']);
         $this->assertStringContainsString('1 hour 30 minutes', $rendered['notification']);
     }
 

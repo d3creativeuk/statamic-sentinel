@@ -122,6 +122,33 @@ class UpdateReportBuilder
         return 'patch';
     }
 
+    /**
+     * Add each platform row's current "N behind" count from the audit, at
+     * send time rather than from the snapshots: snapshots are only taken
+     * when versions change, so a count stored there would go stale. Only
+     * set when the audit is on the version the row ends at, so a report
+     * replayed after a later update doesn't borrow another version's count.
+     */
+    public static function withBehind(array $report, ?array $audit): array
+    {
+        $current = [
+            'statamic' => $audit['statamic']['current'] ?? null,
+            'laravel'  => $audit['laravel']['version']  ?? null,
+            'php'      => $audit['php']['version']      ?? null,
+        ];
+
+        foreach ($current as $key => $version) {
+            if (! isset($report['platform'][$key])) {
+                continue;
+            }
+
+            $behind = (int) ($audit[$key]['releases_behind'] ?? 0);
+            $report['platform'][$key]['behind'] = $version !== null && $version === ($report['platform'][$key]['to'] ?? null) && $behind > 0 ? $behind : 0;
+        }
+
+        return $report;
+    }
+
     public static function diffPlatform(?string $from, ?string $to): array
     {
         return [

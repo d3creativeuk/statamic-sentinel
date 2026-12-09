@@ -10,6 +10,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Changed
 
+- **The status and update reports say how far behind each platform is.** Statamic, Laravel and
+  PHP rows show "· 30 behind" after the version, as the utility does beside the label. The update
+  report takes the count from the current scan when it's sent, and only for the version the row
+  ends at.
 - **The status report gives the update size in words beside a status pill.** A "Major" pill next
   to "Security only" or "Up to date" read as a second status. After a status pill the row now
   reads "major update available"; with no status pill the "Major", "Minor" or "Patch" pill stays.

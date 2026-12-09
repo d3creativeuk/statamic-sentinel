@@ -66,7 +66,7 @@ class ReportSender
         // not run(), so capturing a post-update snapshot is the explicit job of
         // the Refresh button. run() falls through to refresh() automatically
         // when the cache is empty (e.g. fresh install).
-        (new AuditService())->run();
+        $audit = (new AuditService())->run();
 
         $store   = app(HistoryService::class);
         $history = $store->all();
@@ -97,7 +97,7 @@ class ReportSender
             $trigger = SentMailService::TRIGGER_FORCED;
         }
 
-        $mailable = new SentinelUpdateReport($report);
+        $mailable = new SentinelUpdateReport(UpdateReportBuilder::withBehind($report, $audit));
         $html     = $this->safeRender($mailable);
 
         // Remember the report only when it carries real content, so a future
