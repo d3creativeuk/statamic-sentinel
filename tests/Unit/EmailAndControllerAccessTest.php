@@ -219,12 +219,18 @@ class EmailAndControllerAccessTest extends TestCase
 
         // The row points at the fix on the installed branch, not the newest branch.
         $phpRow = substr($html, strpos($html, '>PHP<'), 1500);
-        $this->assertStringContainsString('8.4.26 → 8.4.27, critical', $phpRow);
-        $this->assertMatchesRegularExpression('#>Security update</span>\s*</div>#', $phpRow);
+        // The severity is in the pill, not on the version line.
+        $this->assertMatchesRegularExpression('#>PHP<span[^>]*>8\.4\.26 → 8\.4\.27</span>#u', $phpRow);
+        $this->assertMatchesRegularExpression('#>Critical security update</span>\s*</div>#', $phpRow);
 
         $medium = $audit;
         $medium['php']['security_severity'] = 'MEDIUM';
-        $this->assertStringContainsString('8.4.26 → 8.4.27, medium', (new SentinelReport($medium))->render());
+        $this->assertStringContainsString('>Medium security update</span>', (new SentinelReport($medium))->render());
+
+        // Without a severity the pill stays plain.
+        $unrated = $audit;
+        unset($unrated['php']['security_severity']);
+        $this->assertMatchesRegularExpression('#>Security update</span>\s*</div>#', (new SentinelReport($unrated))->render());
 
         // A distro build may already have the fix, so no red flag.
         $distro = $audit;
@@ -234,7 +240,8 @@ class EmailAndControllerAccessTest extends TestCase
         $distroRow = substr($distroHtml, strpos($distroHtml, '>PHP<'), 1500);
         $this->assertStringContainsString('>Check with host</span>', $distroRow);
         $this->assertStringNotContainsString('>Security update</span>', $distroRow);
-        $this->assertStringContainsString('your host may have backported this fix; check with them', $distroRow);
+        $this->assertStringContainsString('your host may have backported this critical security fix; check with them', $distroRow);
+        $this->assertStringNotContainsString(', critical', $distroRow);
     }
 
     /**

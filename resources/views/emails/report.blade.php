@@ -95,20 +95,21 @@
         $arrow       = $current . ' → ' . $latest;
 
         // PHP's latest is the newest branch, so its security row points at
-        // the release that fixes the installed branch instead, with the
-        // advisory severity ("8.5.11 → 8.5.12, critical").
+        // the release that fixes the installed branch instead. The advisory
+        // severity goes in the pill ("Critical security update"), not on
+        // the version line, where it read as part of the version.
         $fixedIn  = is_string($p['security_fixed_in'] ?? null) ? $p['security_fixed_in'] : null;
         $severity = in_array($p['security_severity'] ?? null, ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], true) ? strtolower($p['security_severity']) : null;
-        $fixArrow = $fixedIn ? $current . ' → ' . $fixedIn . ($severity ? ', ' . $severity : '') : null;
+        $fixArrow = $fixedIn ? $current . ' → ' . $fixedIn : null;
 
         if ($security) {
-            return ['pills' => [['text' => 'Security update', 'colour' => '#dc2626']], 'detail' => $fixArrow ?? ($outdated ? $arrow : $current)];
+            return ['pills' => [['text' => $severity ? ucfirst($severity) . ' security update' : 'Security update', 'colour' => '#dc2626']], 'detail' => $fixArrow ?? ($outdated ? $arrow : $current)];
         }
 
         // A distro build's maintainers backport fixes without changing the
         // version number, so this one may already be patched.
         if (! empty($p['security_backport_possible']) && $fixArrow) {
-            return ['pills' => [['text' => 'Check with host', 'colour' => '#b45309']], 'note' => 'your host may have backported this fix; check with them', 'detail' => $fixArrow];
+            return ['pills' => [['text' => 'Check with host', 'colour' => '#b45309']], 'note' => 'your host may have backported this ' . ($severity ? $severity . ' ' : '') . 'security fix; check with them', 'detail' => $fixArrow];
         }
 
         // PHP's latest is the newest branch, so a site on the last patch of

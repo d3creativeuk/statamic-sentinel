@@ -21,6 +21,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   "Security fixes ended Dec 2025", and the widget and utility show "8.1.34 → 8.6.0 (security fixes
   ended Dec 2025)" instead of "(EOL)", which clients didn't understand. Without a stored date it
   reads "No security fixes".
+- **The PHP security pill carries the severity.** "8.5.11 → 8.5.12, critical" read as part of the
+  version. The version line is now just "8.5.11 → 8.5.12" and the pill reads "Critical security
+  update". The "check with host" note names the severity instead ("your host may have backported
+  this critical security fix").
 
 ### Fixed
 
