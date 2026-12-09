@@ -18,9 +18,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   Laravel's yearly release cadence. Audits from before this release read "Security fixes only"
   until the next scan.
 - **"End of life" says when security fixes ended.** The status report's red pill now reads
-  "Security fixes ended Dec 2025", and the widget and utility show "8.1.34 → 8.6.0 (security fixes
-  ended Dec 2025)" instead of "(EOL)", which clients didn't understand. Without a stored date it
-  reads "No security fixes".
+  "Security fixes ended Dec 2025", and the utility shows "8.1.34 → 8.6.0 (security fixes ended Dec
+  2025)" instead of "(EOL)", which clients didn't understand. Without a stored date it
+  reads "No security fixes". The dashboard widget now shows only the version numbers; its red
+  pill still flags end of life, and the utility and report say what it means.
 - **The PHP security pill carries the severity.** "8.5.11 → 8.5.12, critical" read as part of the
   version. The version line is now just "8.5.11 → 8.5.12" and the pill reads "Critical security
   update". The "check with host" note names the severity instead ("your host may have backported

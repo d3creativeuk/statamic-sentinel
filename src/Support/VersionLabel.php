@@ -4,7 +4,8 @@ namespace D3Creative\Sentinel\Support;
 
 /**
  * Text for a Statamic / Laravel / PHP version row, shared by the widget and
- * the utility so the two can't drift.
+ * the utility so the two can't drift. The widget passes no status, so it
+ * shows the version numbers alone.
  *
  * End of life is shown alongside an available update rather than instead of
  * it. PHP's `latest` is the newest release across all branches, so an EOL
