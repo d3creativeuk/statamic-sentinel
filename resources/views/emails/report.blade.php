@@ -115,20 +115,11 @@
         // PHP's latest is the newest branch, so a site on the last patch of
         // its own branch is fully patched even with a newer branch out. Say
         // so before the update tier, so "Major" doesn't read as unpatched.
-        // An EOL branch gets no more patches, so it's never up to date.
-        $branchLatest = null;
-        if ($platform === 'PHP' && $current && $status !== 'eol') {
-            $cycle = implode('.', array_slice(explode('.', $current), 0, 2));
-            foreach ((array) ($p['branches'] ?? []) as $branch) {
-                if (($branch['cycle'] ?? null) === $cycle && is_string($branch['latest'] ?? null)) {
-                    $branchLatest = $branch['latest'];
-                    break;
-                }
-            }
-        }
+        // (Shared with the utility; see PhpBranch.)
+        $branchLatest = $platform === 'PHP' ? \D3Creative\Sentinel\Support\PhpBranch::latestPatch($p) : null;
 
         $pills = [];
-        if ($outdated && $branchLatest && version_compare($current, $branchLatest, '>=')) {
+        if ($platform === 'PHP' && \D3Creative\Sentinel\Support\PhpBranch::patched($p)) {
             $pills[] = ['text' => 'Up to date', 'colour' => '#047857'];
         }
         // "End of life" and "Security only" left readers guessing; the

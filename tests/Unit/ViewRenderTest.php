@@ -141,7 +141,7 @@ class ViewRenderTest extends TestCase
 
         $html = $this->renderUtility($audit);
 
-        $this->assertStringContainsString('Security: 8.5.11 → 8.5.12', $html);
+        $this->assertStringContainsString('8.5.11 → 8.5.12 (critical security update)', $html);
         $this->assertStringContainsString('PHP security advisories', $html);
         $this->assertStringContainsString('Fixed in PHP 8.5.12', $html);
         $this->assertStringContainsString('href="https://github.com/php/php-src/security/advisories/GHSA-w8hw-w9fx-j79w" target="_blank" rel="noopener"', $html);
@@ -156,7 +156,33 @@ class ViewRenderTest extends TestCase
         $audit['php']['security_backport_possible'] = true;
         $distro = $this->renderUtility($audit);
         $this->assertStringContainsString('Your host may have backported these fixes; check with them.', $distro);
-        $this->assertStringNotContainsString('Security: 8.5.11', $distro);
+        $this->assertStringNotContainsString('security update)', $distro);
+        // A distro build still points at the fix, not the newest branch.
+        $this->assertStringContainsString('8.5.11 → 8.5.12', $distro);
+    }
+
+    /**
+     * PHP's `latest` is the newest branch. A site on its own branch's last
+     * patch is up to date (green), and one behind on its branch points at
+     * that branch's patch, as in the status report.
+     */
+    public function test_the_php_row_is_judged_on_its_own_branch(): void
+    {
+        $this->actingAsStatamicUser(true);
+
+        $audit = $this->audit();
+        $audit['php'] = ['version' => '8.5.13', 'latest' => '8.6.0', 'is_latest' => false, 'releases_behind' => 1, 'status' => 'active', 'label' => 'Active Support', 'branches' => [
+            ['cycle' => '8.6', 'latest' => '8.6.0', 'support' => '2028-12-31', 'eol' => '2029-12-31'],
+            ['cycle' => '8.5', 'latest' => '8.5.13', 'support' => '2027-12-31', 'eol' => '2028-12-31'],
+        ]];
+
+        $html = $this->renderUtility($audit);
+        $this->assertMatchesRegularExpression('#color:\#047857;[^>]*>\s*8\.5\.13 → 8\.6\.0 \(up to date on 8\.5\)\s*</span>#u', $html);
+
+        $audit['php']['version'] = '8.5.12';
+        $html = $this->renderUtility($audit);
+        $this->assertMatchesRegularExpression('#color:\#0f172a;[^>]*>\s*8\.5\.12 → 8\.5\.13\s*</span>#u', $html);
+        $this->assertStringNotContainsString('8.5.12 → 8.6.0', $html);
     }
 
     public function test_widget_renders(): void

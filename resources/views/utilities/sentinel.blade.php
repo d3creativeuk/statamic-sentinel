@@ -244,15 +244,18 @@
         @foreach ([
             ['label' => 'Statamic', 'version' => $statamic['current'], 'latest' => $statamic['latest'] ?? null, 'status' => $statamic['status'], 'security' => $statamic['security_update_available'] ?? false, 'security_ends' => $statamic['security_ends'] ?? null, 'behind' => $statamic['releases_behind'] ?? null],
             ['label' => 'Laravel',  'version' => $laravel['version'],  'latest' => $laravel['latest']  ?? null, 'status' => $laravel['status'],  'security' => $laravel['security_update_available']  ?? false, 'security_ends' => $laravel['security_ends'] ?? null, 'behind' => $laravel['releases_behind'] ?? null],
-            ['label' => 'PHP',      'version' => $php['version'],      'latest' => $php['latest']      ?? null, 'status' => $php['status'],      'security' => $php['security_update_available']      ?? false, 'security_ends' => $php['security_ends'] ?? null, 'behind' => $php['releases_behind'] ?? null],
+            // PHP points at the security fix or its own branch's next patch
+            // before the newest branch, as the status report does.
+            ['label' => 'PHP',      'version' => $php['version'],      'latest' => \D3Creative\Sentinel\Support\PhpBranch::target($php), 'status' => $php['status'],      'security' => $php['security_update_available']      ?? false, 'security_ends' => $php['security_ends'] ?? null, 'behind' => $php['releases_behind'] ?? null, 'severity' => $php['security_severity'] ?? null, 'patched' => \D3Creative\Sentinel\Support\PhpBranch::patched($php)],
         ] as $card)
             @php
                 $outdated = ! empty($card['latest']) && version_compare($card['version'], $card['latest'], '<');
                 $isEol    = $card['status'] === 'eol';
                 // Only alert states (security / EOL) keep the red pill; a plain
                 // outdated or up-to-date version renders as bare coloured text.
+                // PHP on its branch's last patch is up to date, so green.
                 $isAlert    = $card['security'] || $isEol;
-                $pillColour = $isAlert ? '#dc2626' : ($outdated ? '#0f172a' : '#047857');
+                $pillColour = $isAlert ? '#dc2626' : ($outdated && empty($card['patched']) ? '#0f172a' : '#047857');
                 $pillChrome = $isAlert ? 'padding:1px 7px; border-radius:4px; background:#fff; border:1px solid ' . $pillColour . ';' : '';
                 $behind     = (int) ($card['behind'] ?? 0);
             @endphp
@@ -264,7 +267,7 @@
                     @endif
                 </span>
                 <span style="display:inline-flex; align-items:center; font-size:11px; font-weight:500; color:{{ $pillColour }}; flex-shrink:0; font-variant-numeric:tabular-nums; {{ $pillChrome }}">
-                    {{ \D3Creative\Sentinel\Support\VersionLabel::text((string) $card['version'], $card['latest'], $card['status'] ?? null, (bool) $card['security'], $card['security_ends']) }}
+                    {{ \D3Creative\Sentinel\Support\VersionLabel::text((string) $card['version'], $card['latest'], $card['status'] ?? null, (bool) $card['security'], $card['security_ends'], $card['severity'] ?? null, ! empty($card['patched'])) }}
                 </span>
             </div>
         @endforeach

@@ -35,6 +35,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   before the major update. An end-of-life branch is never shown as up to date. A PHP behind on
   its own branch now shows "Patch" pointing at that branch's latest release (8.5.12 → 8.5.13)
   instead of "Major" pointing at the newer branch, as the patch is the step to take first.
+- **The utility's PHP row is judged on its own branch too.** A fully patched PHP reads "8.5.13 →
+  8.6.0 (up to date on 8.5)" in green, one behind on its branch points at that branch's patch, and
+  a security update points at the fix ("8.5.11 → 8.5.12 (critical security update)") rather than
+  the newest branch. The "Security:" prefix on Statamic and Laravel rows is now "(security
+  update)" after the version.
 
 ## [3.1.0] - 2026-11-02
 

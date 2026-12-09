@@ -38,9 +38,20 @@ class VersionLabelTest extends TestCase
         $this->assertSame('11.2.0 (security fixes ended Feb 2026)', VersionLabel::text('11.2.0', '11.2.0', 'eol', false, '2026-02-01'));
     }
 
-    public function test_security_prefix_only_applies_when_an_update_exists(): void
+    public function test_a_security_update_is_named_only_when_an_update_exists(): void
     {
-        $this->assertSame('Security: 11.0.0 → 13.0.0 (no security fixes)', VersionLabel::text('11.0.0', '13.0.0', 'eol', true));
+        $this->assertSame('11.0.0 → 13.0.0 (security update, no security fixes)', VersionLabel::text('11.0.0', '13.0.0', 'eol', true));
         $this->assertSame('13.0.0', VersionLabel::text('13.0.0', '13.0.0', 'active', true));
+    }
+
+    public function test_a_security_update_names_its_severity(): void
+    {
+        $this->assertSame('8.5.11 → 8.5.12 (critical security update)', VersionLabel::text('8.5.11', '8.5.12', 'active', true, null, 'CRITICAL'));
+        $this->assertSame('8.5.11 → 8.5.12 (security update)', VersionLabel::text('8.5.11', '8.5.12', 'active', true, null, 'UNKNOWN'));
+    }
+
+    public function test_php_on_its_branchs_last_patch_says_so(): void
+    {
+        $this->assertSame('8.5.13 → 8.6.0 (up to date on 8.5)', VersionLabel::text('8.5.13', '8.6.0', 'active', false, null, null, true));
     }
 }

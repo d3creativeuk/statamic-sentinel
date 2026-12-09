@@ -17,17 +17,29 @@ namespace D3Creative\Sentinel\Support;
  */
 class VersionLabel
 {
-    public static function text(string $version, ?string $latest, ?string $status, bool $security = false, ?string $securityEnds = null): string
+    /**
+     * @param  string|null  $severity    The advisory severity, named in a security update ("critical security update").
+     * @param  bool         $branchPatched  PHP on the last patch of its own branch with a newer branch out (see PhpBranch).
+     */
+    public static function text(string $version, ?string $latest, ?string $status, bool $security = false, ?string $securityEnds = null, ?string $severity = null, bool $branchPatched = false): string
     {
         $outdated = ! empty($latest) && version_compare($version, $latest, '<');
         $text     = $outdated ? "{$version} → {$latest}" : $version;
+        $notes    = [];
 
-        if ($status === 'eol') {
-            $ended = self::month($securityEnds);
-            $text .= $ended ? " (security fixes ended {$ended})" : ' (no security fixes)';
+        if ($security && $outdated) {
+            $severity = in_array(strtoupper((string) $severity), ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'], true) ? strtolower($severity) . ' ' : '';
+            $notes[]  = "{$severity}security update";
         }
 
-        return $security && $outdated ? "Security: {$text}" : $text;
+        if ($status === 'eol') {
+            $ended   = self::month($securityEnds);
+            $notes[] = $ended ? "security fixes ended {$ended}" : 'no security fixes';
+        } elseif ($branchPatched && $outdated) {
+            $notes[] = 'up to date on ' . PhpBranch::cycle($version);
+        }
+
+        return $notes ? $text . ' (' . implode(', ', $notes) . ')' : $text;
     }
 
     /**
