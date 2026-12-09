@@ -143,10 +143,15 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringContainsString('8.5.13 → 8.6.0', $patchedRow);
         $this->assertMatchesRegularExpression('#>Up to date</span>\s*<span[^>]*>Major</span>\s*<span[^>]*>update available</span>#', $patchedRow);
 
-        // Behind on its own branch, it isn't.
+        // Behind on its own branch, it isn't, and the row points at that
+        // branch's patch rather than the newer branch.
         $patched['php']['version'] = '8.5.12';
         $behindRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
         $this->assertStringNotContainsString('>Up to date</span>', $behindRow);
+        $this->assertStringContainsString('8.5.12 → 8.5.13', $behindRow);
+        $this->assertStringNotContainsString('8.6.0', $behindRow);
+        $this->assertMatchesRegularExpression('#background:\#4f73b8;">Patch</span>\s*<span[^>]*>update available</span>#', $behindRow);
+        $this->assertStringNotContainsString('>Major</span>', $behindRow);
 
         // Nor is an end-of-life branch, whose last patch fixes nothing new.
         $patched['php'] = array_merge($patched['php'], ['version' => '8.1.34', 'status' => 'eol', 'branches' => [['cycle' => '8.1', 'latest' => '8.1.34', 'support' => '2023-11-25', 'eol' => '2025-12-31']]]);

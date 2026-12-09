@@ -123,6 +123,14 @@
         elseif ($status === 'security') $pills[] = ['text' => 'Security only',   'colour' => '#b45309'];
 
         if ($outdated) {
+            // Behind on its own branch, the patch is the step to take first,
+            // so point at it rather than the newer branch.
+            if ($branchLatest && version_compare($current, $branchLatest, '<')) {
+                $pills[] = $tierPills['patch'];
+
+                return ['pills' => $pills, 'note' => 'update available', 'detail' => $current . ' → ' . $branchLatest];
+            }
+
             $pills[] = $tierPills[$updateTier($current, $latest, $platform)];
 
             return ['pills' => $pills, 'note' => 'update available', 'detail' => $arrow];
