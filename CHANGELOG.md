@@ -6,6 +6,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases are git-tag driven
 (`composer.json` carries no `version` field).
 
+## [Unreleased]
+
+### Fixed
+
+- **A fully patched PHP no longer reads as out of date in the status report.** PHP is compared
+  with the newest branch, so a site on the latest patch of its own branch (8.5.13 with 8.6.0 out)
+  showed only "Major, update available", which read as unpatched. The row now shows "Up to date"
+  before the major update. An end-of-life branch is never shown as up to date.
+
 ## [3.1.0] - 2026-11-02
 
 ### Added

@@ -130,6 +130,29 @@ class EmailAndControllerAccessTest extends TestCase
         $this->assertStringContainsString('8.4.20 → 8.5.10', $phpRow);
         $this->assertMatchesRegularExpression('#>Major</span>\s*<span[^>]*>update available</span>#', $phpRow);
         $this->assertStringNotContainsString('is also available', $phpRow);
+        $this->assertStringNotContainsString('>Up to date</span>', $phpRow);
+
+        // On the last patch of its own branch PHP is up to date, with the
+        // newer branch still offered as a major update.
+        $patched = $this->audit();
+        $patched['php'] = ['version' => '8.5.13', 'latest' => '8.6.0', 'status' => 'active', 'label' => 'Active Support', 'branches' => [
+            ['cycle' => '8.6', 'latest' => '8.6.0', 'support' => '2028-12-31', 'eol' => '2029-12-31'],
+            ['cycle' => '8.5', 'latest' => '8.5.13', 'support' => '2027-12-31', 'eol' => '2028-12-31'],
+        ]];
+        $patchedRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
+        $this->assertStringContainsString('8.5.13 → 8.6.0', $patchedRow);
+        $this->assertMatchesRegularExpression('#>Up to date</span>\s*<span[^>]*>Major</span>\s*<span[^>]*>update available</span>#', $patchedRow);
+
+        // Behind on its own branch, it isn't.
+        $patched['php']['version'] = '8.5.12';
+        $behindRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
+        $this->assertStringNotContainsString('>Up to date</span>', $behindRow);
+
+        // Nor is an end-of-life branch, whose last patch fixes nothing new.
+        $patched['php'] = array_merge($patched['php'], ['version' => '8.1.34', 'status' => 'eol', 'branches' => [['cycle' => '8.1', 'latest' => '8.1.34', 'support' => '2023-11-25', 'eol' => '2025-12-31']]]);
+        $eolRow = substr($html = (new SentinelReport($patched))->render(), strpos($html, '>PHP<'), 1500);
+        $this->assertStringNotContainsString('>Up to date</span>', $eolRow);
+        $this->assertStringContainsString('>End of life</span>', $eolRow);
 
         // A patch is labelled as one, in the muted blue.
         $patch = $this->audit();

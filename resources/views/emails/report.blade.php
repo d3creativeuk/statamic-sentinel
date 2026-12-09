@@ -100,7 +100,25 @@
             return ['pills' => [['text' => 'Check with host', 'colour' => '#b45309']], 'note' => 'your host may have backported this fix; check with them', 'detail' => $fixArrow];
         }
 
+        // PHP's latest is the newest branch, so a site on the last patch of
+        // its own branch is fully patched even with a newer branch out. Say
+        // so before the update tier, so "Major" doesn't read as unpatched.
+        // An EOL branch gets no more patches, so it's never up to date.
+        $branchLatest = null;
+        if ($platform === 'PHP' && $current && $status !== 'eol') {
+            $cycle = implode('.', array_slice(explode('.', $current), 0, 2));
+            foreach ((array) ($p['branches'] ?? []) as $branch) {
+                if (($branch['cycle'] ?? null) === $cycle && is_string($branch['latest'] ?? null)) {
+                    $branchLatest = $branch['latest'];
+                    break;
+                }
+            }
+        }
+
         $pills = [];
+        if ($outdated && $branchLatest && version_compare($current, $branchLatest, '>=')) {
+            $pills[] = ['text' => 'Up to date', 'colour' => '#047857'];
+        }
         if ($status === 'eol')          $pills[] = ['text' => 'End of life',     'colour' => '#dc2626'];
         elseif ($status === 'security') $pills[] = ['text' => 'Security only',   'colour' => '#b45309'];
 
