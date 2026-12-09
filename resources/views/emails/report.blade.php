@@ -109,7 +109,7 @@
         // A distro build's maintainers backport fixes without changing the
         // version number, so this one may already be patched.
         if (! empty($p['security_backport_possible']) && $fixArrow) {
-            return ['pills' => [['text' => 'Check with host', 'colour' => '#b45309']], 'note' => 'your host may have backported this ' . ($severity ? $severity . ' ' : '') . 'security fix; check with them', 'detail' => $fixArrow];
+            return ['pills' => [['text' => 'Check with host', 'colour' => '#b45309']], 'note' => 'your host may have backported this ' . ($severity ? $severity . ' ' : '') . 'security fix', 'detail' => $fixArrow];
         }
 
         // PHP's latest is the newest branch, so a site on the last patch of

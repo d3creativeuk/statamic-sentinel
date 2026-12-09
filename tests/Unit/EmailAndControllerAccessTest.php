@@ -240,7 +240,7 @@ class EmailAndControllerAccessTest extends TestCase
         $distroRow = substr($distroHtml, strpos($distroHtml, '>PHP<'), 1500);
         $this->assertStringContainsString('>Check with host</span>', $distroRow);
         $this->assertStringNotContainsString('>Security update</span>', $distroRow);
-        $this->assertStringContainsString('your host may have backported this critical security fix; check with them', $distroRow);
+        $this->assertStringContainsString('your host may have backported this critical security fix</span>', $distroRow);
         $this->assertStringNotContainsString(', critical', $distroRow);
     }
 
