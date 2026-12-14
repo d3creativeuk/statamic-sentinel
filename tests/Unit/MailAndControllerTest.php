@@ -122,9 +122,10 @@ class MailAndControllerTest extends TestCase
         $html = (string) view('statamic-sentinel::emails.update-report', [
             'report' => $report, 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update',
         ]);
-        $phpRow = substr($html, strpos($html, '>PHP<'), 1500);
+        $phpRow = substr($html, strpos($html, '>PHP<'));
+        $phpRow = substr($phpRow, 0, strpos($phpRow, '</table>'));
 
-        $this->assertStringContainsString('>Security fix applied</span>', $phpRow);
+        $this->assertMatchesRegularExpression('#<img src="data:image/png;base64,[^"]+"[^>]*><span>Security update applied</span>#', $phpRow);
         $this->assertStringNotContainsString('>Updated</span>', $phpRow);
 
         // A fix with no version change (the advisory narrowed) still counts.
@@ -181,8 +182,13 @@ class MailAndControllerTest extends TestCase
         ]);
         $statamicRow = substr($html, strpos($html, 'Statamic<span'), 2500);
 
-        $this->assertMatchesRegularExpression('#>Updated</span><span[^>]*color:\#047857[^>]*><img src="data:image/png;base64,[^"]+"[^>]*><span>Security update applied</span></span>#', $statamicRow);
+        // The tick replaces the "Updated" pill, which it implies.
+        $statamicRow = substr($statamicRow, 0, strpos($statamicRow, '</table>'));
+        $this->assertMatchesRegularExpression('#<span[^>]*color:\#047857[^>]*><img src="data:image/png;base64,[^"]+"[^>]*><span>Security update applied</span></span>#', $statamicRow);
+        $this->assertStringNotContainsString('>Updated</span>', $statamicRow);
         $this->assertSame(1, substr_count($html, 'Security update applied'));
+        $laravelRow = substr($html, strpos($html, '>Laravel<'), 1500);
+        $this->assertStringContainsString('>Updated</span>', $laravelRow);
 
         // Sent with both rows flagged, the tick is attached once.
         $both = $osv;

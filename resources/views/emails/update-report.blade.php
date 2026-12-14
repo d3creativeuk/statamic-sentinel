@@ -42,7 +42,8 @@
 
     // The green tick beside "Security update applied", embedded once however
     // many rows show it (each embed is another attachment).
-    $securityTick = ! empty($platform['statamic']['security_update']) || ! empty($platform['laravel']['security_update'])
+    $securityApplied = fn (array $p) => ! empty($p['security_update']) || ! empty($p['security_fixed']);
+    $securityTick = array_filter($platform, $securityApplied)
         ? \D3Creative\Sentinel\Support\InlineImage::bundled('security-tick.png', $message ?? null)
         : null;
 
@@ -149,13 +150,16 @@
         $changed = $p['changed'] ?? false;
         $from    = $p['from'] ?? null;
         $to      = $p['to'] ?? null;
-        // PHP's security advisory flag cleared, which says more than "Updated".
-        $fixed   = ! empty($p['security_fixed']);
+        // A security fix (Statamic or Laravel past a security release, or
+        // PHP's advisory flag cleared) shows the tick in place of the pill:
+        // it says more than "Updated", and implies it.
+        $fixed   = ! empty($p['security_update']) || ! empty($p['security_fixed']);
 
         return [
             'label'   => $label,
-            'badge'   => $fixed ? 'Security fix applied' : ($changed ? 'Updated' : 'No change'),
-            'colour'  => $changed || $fixed ? '#047857' : '#64748b',
+            'badge'   => $changed ? 'Updated' : 'No change',
+            'colour'  => $changed ? '#047857' : '#64748b',
+            'security' => $fixed,
             'detail'  => $changed
                 ? ($from . ' → ' . $to)
                 : ($to ?? $from ?? '-'),
@@ -220,7 +224,11 @@
                         <div style="font-size:15px; font-weight:600; color:#0f172a;">@if ($row['key'] === 'statamic' && ($statamicIcon = \D3Creative\Sentinel\Support\StatamicIcon::src($message ?? null)))<img src="{{ $statamicIcon }}" width="16" height="16" alt="" style="display:inline-block; width:16px; height:16px; vertical-align:-2px; margin-right:7px; border:0;">@endif{{ $r['label'] }}<span style="font-weight:500; color:#475569; margin-left:8px; font-variant-numeric:tabular-nums;">@if ($r['changed']){{ $platform[$row['key']]['from'] }} <span style="color:#94a3b8;">→</span> <strong style="color:#0f172a;">{{ $platform[$row['key']]['to'] }}</strong>@else{{ $r['detail'] }}@endif</span>@if ($n = (int) ($platform[$row['key']]['behind'] ?? 0))<span style="font-weight:400; color:#64748b; margin-left:6px; font-size:13px;">· {{ $n }} behind</span>@endif</div>
                         <div style="font-size:13px; color:#475569; margin-top:3px;">{{ $row['description'] }}</div>
                         <div class="sentinel-row-meta" style="margin-top:8px; font-size:12px; color:#475569; font-variant-numeric:tabular-nums; line-height:1.8;">
-                            <span class="sentinel-pill" style="display:inline-block; text-transform:uppercase; letter-spacing:0.04em; margin:2px 6px 2px 0; font-size:10.5px; font-weight:500; padding:1px 7px; border-radius:4px; color:#fff; border:1px solid {{ $r['colour'] }}; background:{{ $r['colour'] }};">{{ $r['badge'] }}</span>@if (! empty($platform[$row['key']]['security_update']))<span style="display:inline-block; white-space:nowrap; color:#047857; font-weight:500;">@if ($securityTick)<img src="{{ $securityTick }}" width="14" height="14" alt="" style="display:inline-block; width:14px; height:14px; vertical-align:-3px; margin-right:5px; border:0;">@endif<span>Security update applied</span></span>@endif
+                            @if ($r['security'])
+                                <span style="display:inline-block; white-space:nowrap; color:#047857; font-weight:500; margin:2px 0;">@if ($securityTick)<img src="{{ $securityTick }}" width="14" height="14" alt="" style="display:inline-block; width:14px; height:14px; vertical-align:-3px; margin-right:5px; border:0;">@endif<span>Security update applied</span></span>
+                            @else
+                                <span class="sentinel-pill" style="display:inline-block; text-transform:uppercase; letter-spacing:0.04em; margin:2px 6px 2px 0; font-size:10.5px; font-weight:500; padding:1px 7px; border-radius:4px; color:#fff; border:1px solid {{ $r['colour'] }}; background:{{ $r['colour'] }};">{{ $r['badge'] }}</span>
+                            @endif
                         </div>
                     </td>
                 </tr>
