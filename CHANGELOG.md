@@ -14,6 +14,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   PHP rows show "· 30 behind" after the version, as the utility does beside the label. The update
   report takes the count from the current scan when it's sent, and only for the version the row
   ends at.
+- **The update report says when a Statamic update included a security fix.** An update across a
+  release the Statamic team marked as a security release read only "Updated". The Statamic row
+  now shows a green tick and "Security update applied" beside the pill, and statamic/cms reads
+  "(security update)" in the package list. This works even when the site was updated before any
+  scan saw the advisory, such as a monthly update a week after the release. Laravel gets the
+  same note when its update clears an advisory a scan had seen. The marketplace's security
+  releases are stored by the scan, so the first report after upgrading needs a scan on this
+  release.
 
 ### Changed
 

@@ -1499,6 +1499,9 @@ class AuditService
                 'vendor' => $vendorFlag ? $this->vendorFixedIn('statamic/cms', $current) : null,
             ],
             'newer_versions'            => $newer,
+            // Read by the update report, which flags an update that crossed
+            // one of these (see UpdateReportBuilder::withSecurityReleases()).
+            'security_releases'         => $this->marketplace()->securityReleases('statamic/cms'),
         ];
     }
 

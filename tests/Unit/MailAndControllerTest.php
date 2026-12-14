@@ -135,6 +135,66 @@ class MailAndControllerTest extends TestCase
         $this->assertFalse(UpdateReportBuilder::build(['php' => '8.5.11', 'php_security' => null], ['php' => '8.5.11'])['has_changes']);
     }
 
+    /**
+     * An update that crossed a Statamic security release read only "Updated".
+     * The row now says the security update was applied, whether a scan saw
+     * the advisory before the update or only the marketplace flags it.
+     */
+    public function test_a_statamic_security_update_is_marked_applied(): void
+    {
+        $this->app['view']->addNamespace('statamic-sentinel', __DIR__ . '/../../resources/views');
+
+        $before = ['recorded_at' => '2026-12-01T09:00:00+00:00', 'statamic' => '6.44.1', 'laravel' => '13.45.0',
+            'composer_packages' => ['statamic/cms' => '6.44.1', 'laravel/framework' => '13.45.0'], 'composer_vuln_packages' => []];
+        $after  = ['recorded_at' => '2026-12-14T07:24:00+00:00', 'statamic' => '6.44.3', 'laravel' => '13.46.0',
+            'composer_packages' => ['statamic/cms' => '6.44.3', 'laravel/framework' => '13.46.0'], 'composer_vuln_packages' => []];
+
+        // A scan saw the advisory before the update, and the update cleared it.
+        $osv = UpdateReportBuilder::build($after, ['composer_vuln_packages' => ['statamic/cms' => 1]] + $before);
+        $this->assertTrue($osv['platform']['statamic']['security_update']);
+        $this->assertFalse($osv['platform']['laravel']['security_update']);
+
+        // No scan saw it: the marketplace flags a release in (from, to].
+        $report = UpdateReportBuilder::build($after, $before);
+        $this->assertFalse($report['platform']['statamic']['security_update']);
+
+        $flagged = fn (array $releases, ?array $r = null) => UpdateReportBuilder::withAudit($r ?? $report, ['statamic' => ['current' => '6.44.3', 'security_releases' => $releases]]);
+
+        $this->assertTrue($flagged(['6.44.2'])['platform']['statamic']['security_update']);
+        $this->assertTrue($flagged(['6.44.3'])['platform']['statamic']['security_update']);
+        $this->assertFalse($flagged(['6.44.1', '6.44.4'])['platform']['statamic']['security_update']);
+        $this->assertFalse($flagged([])['platform']['statamic']['security_update']);
+        $this->assertSame($report, UpdateReportBuilder::withSecurityReleases($report, ['statamic' => ['current' => '6.44.3']]));
+
+        // An unchanged version or a branch install isn't a security update.
+        $this->assertFalse($flagged(['6.44.2'], UpdateReportBuilder::build($after, $after))['platform']['statamic']['security_update']);
+        $branch = UpdateReportBuilder::build(['statamic' => '6.x-dev'] + $after, $before);
+        $this->assertFalse($flagged(['6.44.2'], $branch)['platform']['statamic']['security_update']);
+
+        // The package list marks statamic/cms too.
+        $marked = $flagged(['6.44.2']);
+        $this->assertTrue(collect($marked['composer']['updated'])->firstWhere('name', 'statamic/cms')['security']);
+        $this->assertArrayNotHasKey('security', collect($marked['composer']['updated'])->firstWhere('name', 'laravel/framework'));
+
+        $html = (string) view('statamic-sentinel::emails.update-report', [
+            'report' => $marked, 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update',
+        ]);
+        $statamicRow = substr($html, strpos($html, 'Statamic<span'), 2500);
+
+        $this->assertMatchesRegularExpression('#>Updated</span><span[^>]*color:\#047857[^>]*><img src="data:image/png;base64,[^"]+"[^>]*><span>Security update applied</span></span>#', $statamicRow);
+        $this->assertSame(1, substr_count($html, 'Security update applied'));
+
+        // Sent with both rows flagged, the tick is attached once.
+        $both = $osv;
+        $both['platform']['laravel']['security_update'] = true;
+        $email = new \Symfony\Component\Mime\Email;
+        $sent  = (string) view('statamic-sentinel::emails.update-report', [
+            'report' => $both, 'host' => 'example.test', 'hosts' => ['example.test'], 'preheader' => 'Update', 'message' => new \Illuminate\Mail\Message($email),
+        ]);
+        $this->assertSame(2, substr_count($sent, 'Security update applied'));
+        $this->assertCount(2, $email->getAttachments()); // the Statamic logo and the tick
+    }
+
     protected function recipients($input)
     {
         $method = new ReflectionMethod(SentinelController::class, 'validateRecipientsInput');

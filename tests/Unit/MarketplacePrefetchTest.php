@@ -28,6 +28,8 @@ class MarketplacePrefetchTest extends TestCase
         Http::assertSentCount(3);
 
         $this->assertTrue($marketplace->hasSecurityReleaseAfter('statamic/cms', '6.1.0'));
+        $this->assertSame(['6.2.0'], $marketplace->securityReleases('statamic/cms'));
+        $this->assertSame([], $marketplace->securityReleases('acme/seo'));
         $this->assertFalse($marketplace->hasSecurityReleaseAfter('acme/seo', '1.0.0'));
         $this->assertSame([], $marketplace->releases('acme/private'));
 

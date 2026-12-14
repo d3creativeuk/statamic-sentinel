@@ -16,7 +16,7 @@ class UpdateReportBuilder
      *     'has_changes'      => bool,
      *     'from_recorded_at' => string|null,
      *     'to_recorded_at'   => string|null,
-     *     'platform'         => ['statamic' => ['from','to','changed'], 'laravel' => ..., 'php' => [..., 'security_fixed']],
+     *     'platform'         => ['statamic' => ['from','to','changed','security_update'], 'laravel' => ..., 'php' => [..., 'security_fixed']],
      *     'composer'         => ['updated' => [...], 'added' => [...], 'removed' => [...]],
      *     'npm'              => same shape as composer,
      *     'vulns'            => [
@@ -29,17 +29,6 @@ class UpdateReportBuilder
      */
     public static function build(array $latest, array $previous): array
     {
-        $platform = [
-            'statamic' => self::diffPlatform($previous['statamic'] ?? null, $latest['statamic'] ?? null),
-            'laravel'  => self::diffPlatform($previous['laravel']  ?? null, $latest['laravel']  ?? null),
-            'php'      => self::diffPlatform($previous['php']      ?? null, $latest['php']      ?? null) + [
-                // A php-src advisory flag that cleared, usually with the PHP
-                // update. Only snapshots that both ran the check compare.
-                'security_fixed' => ($previous['php_security'] ?? null) !== null
-                    && array_key_exists('php_security', $latest) && $latest['php_security'] === null,
-            ],
-        ];
-
         // Statamic licence status (ok/renewal/invalid/...) between the two
         // snapshots. Reuses diffPlatform's from/to/changed shape. Null on
         // installs without licensing - the email skips the row in that case.
@@ -60,6 +49,26 @@ class UpdateReportBuilder
 
         $composer = self::markSecurityUpdates($composer, $composerVulnDiff['resolved']);
         $npm      = self::markSecurityUpdates($npm, $npmVulnDiff['resolved']);
+
+        // An advisory on statamic/cms or laravel/framework that the update
+        // cleared. withSecurityReleases() also catches a Statamic update
+        // across a release the marketplace flags, which needs no scan to
+        // have seen the advisory first.
+        $fixedNames = array_column($composerVulnDiff['resolved'], 'name');
+        $platformSecurity = fn (array $row, string $package) => $row + [
+            'security_update' => $row['changed'] && in_array($package, $fixedNames, true),
+        ];
+
+        $platform = [
+            'statamic' => $platformSecurity(self::diffPlatform($previous['statamic'] ?? null, $latest['statamic'] ?? null), 'statamic/cms'),
+            'laravel'  => $platformSecurity(self::diffPlatform($previous['laravel']  ?? null, $latest['laravel']  ?? null), 'laravel/framework'),
+            'php'      => self::diffPlatform($previous['php']      ?? null, $latest['php']      ?? null) + [
+                // A php-src advisory flag that cleared, usually with the PHP
+                // update. Only snapshots that both ran the check compare.
+                'security_fixed' => ($previous['php_security'] ?? null) !== null
+                    && array_key_exists('php_security', $latest) && $latest['php_security'] === null,
+            ],
+        ];
 
         $vulns = [
             'composer_resolved'   => $composerVulnDiff['resolved_count'],
@@ -144,6 +153,57 @@ class UpdateReportBuilder
 
             $behind = (int) ($audit[$key]['releases_behind'] ?? 0);
             $report['platform'][$key]['behind'] = $version !== null && $version === ($report['platform'][$key]['to'] ?? null) && $behind > 0 ? $behind : 0;
+        }
+
+        return $report;
+    }
+
+    /**
+     * What the update report takes from the current audit at send time:
+     * the behind counts and the marketplace's security releases.
+     */
+    public static function withAudit(array $report, ?array $audit): array
+    {
+        return self::withSecurityReleases(self::withBehind($report, $audit), $audit);
+    }
+
+    /**
+     * Flag a Statamic update that crossed a release the Statamic team marked
+     * as a security release (from < release <= to), and the statamic/cms
+     * package row with it. The vuln diff alone misses an update made before
+     * any scan saw the advisory, such as a monthly update a week after the
+     * release. The list is on the audit (`security_releases`); audits from
+     * before it was stored add nothing.
+     */
+    public static function withSecurityReleases(array $report, ?array $audit): array
+    {
+        $row      = $report['platform']['statamic'] ?? null;
+        $releases = $audit['statamic']['security_releases'] ?? null;
+
+        if (! is_array($row) || empty($row['changed']) || ! empty($row['security_update']) || ! is_array($releases)) {
+            return $report;
+        }
+
+        $from = ltrim((string) $row['from'], 'v');
+        $to   = ltrim((string) $row['to'], 'v');
+
+        // Branch installs (dev-main, 6.x-dev) don't compare with releases.
+        if (! preg_match('/^\d+\.\d+\.\d+/', $from) || ! preg_match('/^\d+\.\d+\.\d+/', $to)) {
+            return $report;
+        }
+
+        foreach ($releases as $release) {
+            if (is_string($release) && version_compare($release, $from, '>') && version_compare($release, $to, '<=')) {
+                $report['platform']['statamic']['security_update'] = true;
+
+                foreach ($report['composer']['updated'] ?? [] as $i => $pkg) {
+                    if (($pkg['name'] ?? null) === 'statamic/cms') {
+                        $report['composer']['updated'][$i]['security'] = true;
+                    }
+                }
+
+                break;
+            }
         }
 
         return $report;

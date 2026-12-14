@@ -65,6 +65,22 @@ class MarketplaceService
     }
 
     /**
+     * The versions the marketplace flags as security releases, newest first,
+     * from the same feed (its latest 50 releases). Stored on the audit so the
+     * update report can tell an update that crossed a security release from
+     * a routine one, even when no scan saw the advisory before the update.
+     *
+     * @return array<int, string>
+     */
+    public function securityReleases(string $package): array
+    {
+        return array_values(array_map(
+            fn ($release) => $release['version'],
+            array_filter($this->releases($package), fn ($release) => ! empty($release['security']))
+        ));
+    }
+
+    /**
      * All marketplace releases strictly newer than $currentVersion, newest
      * first. Empty on any failure (disabled, network error, 404, malformed
      * response).

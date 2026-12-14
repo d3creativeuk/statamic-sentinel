@@ -97,7 +97,7 @@ class ReportSender
             $trigger = SentMailService::TRIGGER_FORCED;
         }
 
-        $mailable = new SentinelUpdateReport(UpdateReportBuilder::withBehind($report, $audit));
+        $mailable = new SentinelUpdateReport(UpdateReportBuilder::withAudit($report, $audit));
         $html     = $this->safeRender($mailable);
 
         // Remember the report only when it carries real content, so a future
